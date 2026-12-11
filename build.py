@@ -296,7 +296,12 @@ def build_news(posts, st):
   <div class="list">{items}</div>
   <div class="more-wrap"><button class="btn ghost" id="more-btn" type="button">المزيد من الأخبار</button></div>
 """
-    return head("كل الأخبار | " + NAME, "كل ما نُشر على موقع %s مرتبًا من الأحدث." % NAME, prefix, SITE + "news.html") \
+    jl = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "كل الأخبار | " + NAME,
+          "url": SITE + "news.html", "inLanguage": "ar", "isPartOf": {"@type": "WebSite", "name": NAME, "url": SITE},
+          "mainEntity": {"@type": "ItemList", "numberOfItems": len(posts),
+                         "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": "%spost/%s.html" % (SITE, p["id"])}
+                                             for i, p in enumerate(posts[:20])]}}
+    return head("كل الأخبار | " + NAME, "كل ما نُشر على موقع %s مرتبًا من الأحدث — %s منشورًا." % (NAME, ar(len(posts))), prefix, SITE + "news.html", jsonld=jl) \
         + header(prefix, "news") + body + footer(prefix, posts[0]["date"])
 
 
@@ -372,8 +377,14 @@ def build_section(cat, slug, posts, st):
   <div class="list">{items or '<p class="hint">لسه مفيش منشورات في القسم ده.</p>'}</div>
   <div class="more-wrap"><button class="btn ghost" id="more-btn" type="button">المزيد</button></div>
 """
-    return head("%s | %s" % (cat, NAME), "قسم %s في موقع %s — أخبار برطباط ومغاغة." % (cat, NAME), prefix,
-                "%ssection/%s.html" % (SITE, slug)) + header(prefix, "home") + body + footer(prefix, posts[0]["date"])
+    jl = {"@context": "https://schema.org", "@type": "CollectionPage", "name": cat + " | " + NAME,
+          "url": "%ssection/%s.html" % (SITE, slug), "inLanguage": "ar",
+          "isPartOf": {"@type": "WebSite", "name": NAME, "url": SITE},
+          "mainEntity": {"@type": "ItemList", "numberOfItems": len(sel),
+                         "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": "%spost/%s.html" % (SITE, p["id"])}
+                                             for i, p in enumerate(sel[:20])]}}
+    return head("%s | %s" % (cat, NAME), "قسم %s في موقع %s — %s منشورًا عن برطباط ومغاغة والمنيا." % (cat, NAME, ar(len(sel))), prefix,
+                "%ssection/%s.html" % (SITE, slug), jsonld=jl) + header(prefix, "home") + body + footer(prefix, posts[0]["date"])
 
 
 def build_archive(posts, st):
