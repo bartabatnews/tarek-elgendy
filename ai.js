@@ -60,10 +60,15 @@
     out.forEach(function (o) { if (o.sec !== lastSec) { res.push(o.sec); lastSec = o.sec; } res.push(o.ln); });
     return res.join("\n");
   }
+  var kbPromise = null;
   function loadKb() {
-    if (loaded) return;
-    loaded = true;
-    fetch(base + "data/kb.txt?v=" + Date.now()).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { kb = t; }).catch(function () {});
+    if (!kbPromise) {
+      kbPromise = fetch(base + "data/kb.txt?v=" + Date.now())
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (t) { kb = t || ""; return kb; })
+        .catch(function () { kb = ""; return ""; });
+    }
+    return kbPromise;
   }
 
   fab.addEventListener("click", function () {
@@ -82,6 +87,7 @@
     if (Date.now() - last < 2500) return;
     last = Date.now(); busy = true; inp.value = ""; add("user", q);
     var wait = add("bot", "بفكر...");
+    loadKb().then(function () {
     var sys = "أنت مساعد موقع «طارق الجندي»، موقع إخباري بيجمع كل اللي ينشره طارق الجندي على فيسبوك عن قرية برطباط ومركز مغاغة ومحافظة المنيا. رد بالعربية المصرية البسيطة، مختصر وواضح.\n" +
       "اعتمد على المنشورات اللي تحت. ممنوع تألّف أخبار أو أسماء أو أرقام أو مواعيد مش موجودة فيها. لو السؤال عن حاجة مش في المنشورات، قول بصراحة إنها مش على الموقع واقترح يسأل الإدارة من صفحة تواصل.\n" +
       "لو السؤال عام (مش عن القرية ولا المنشورات)، جاوب من معرفتك باختصار ونبّه إنك ممكن تغلط في المعلومات الحديثة. في الأسئلة الطبية أو القانونية انصح بسؤال مختص. متدّعيش إنك إنسان.\n\nمنشورات الموقع:\n" + (kb ? pick(q) : "(لسه بيتحمّل)");
@@ -122,6 +128,7 @@
         .then(function (j) { var a = clean(j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content); if (!a) throw new Error("empty"); show(a); })
         .catch(function () { clearTimeout(tm); poll(0); });
     }
-    if (kb) groq(); else setTimeout(function () { if (kb) groq(); else poll(0); }, 800);
+    groq();
+    });
   });
 })();
