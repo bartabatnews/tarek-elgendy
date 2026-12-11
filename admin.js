@@ -88,7 +88,7 @@
       S.posts = r[0] || []; S.drafts = r[1] || []; S.deleted = r[2] || [];
       S.settings = r[3] || {}; S.config = r[4] || {}; S.log = r[5] || []; S.requests = r[6] || [];
       setStatus('جاهز');
-      renderHome(); renderPosts(); renderDeleted(); renderSync(); renderSettings();
+      renderHome(); renderPosts(); renderDrafts(); renderDeleted(); renderSync(); renderSettings();
     }).catch(function (e) { setStatus('خطأ في التحميل'); say('h-last', 'مش قادر أحمّل البيانات: ' + e.message, true); });
   }
 
@@ -247,7 +247,7 @@
       });
     }).then(function () {
       say('p-msg', draft ? 'اتحفظت كمسودة.' : 'اتنشر. الموقع هيتحدّث خلال دقيقة.');
-      resetEditor(); renderHome(); renderPosts(); renderDeleted();
+      resetEditor(); renderHome(); renderPosts(); renderDrafts(); renderDeleted();
     }).catch(function (e) { say('p-msg', 'فشل: ' + e.message, true); })
       .then(function () { $('b-publish').disabled = false; $('b-draft').disabled = false; });
   }
@@ -263,6 +263,44 @@
     list.forEach(function (p) { box.appendChild(postRow(p)); });
   }
   if ($('q')) $('q').addEventListener('input', renderPosts);
+
+  function renderDrafts() {
+    var box = $('drafts'); if (!box) return;
+    box.innerHTML = '';
+    $('dr-count').textContent = S.drafts.length ? '(' + S.drafts.length + ')' : '';
+    if (!S.drafts.length) { box.textContent = 'مفيش مسودات.'; return; }
+    S.drafts.forEach(function (p) {
+      var row = document.createElement('div'); row.className = 'arow';
+      var t = document.createElement('div'); t.className = 't';
+      var b = document.createElement('b'); b.textContent = (p.title || p.text || '').slice(0, 60);
+      var s = document.createElement('span'); s.textContent = 'مسودة · ' + arDate(p.date) + ' · ' + (p.cat || '');
+      t.appendChild(b); t.appendChild(s);
+      var e = document.createElement('button'); e.type = 'button'; e.textContent = 'فتح';
+      e.addEventListener('click', function () { editPost(p.id); });
+      var pub = document.createElement('button'); pub.type = 'button'; pub.textContent = 'نشر';
+      pub.addEventListener('click', function () { publishDraft(p.id); });
+      var d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.textContent = 'حذف';
+      d.addEventListener('click', function () { dropDraft(p.id); });
+      row.appendChild(t); row.appendChild(e); row.appendChild(pub); row.appendChild(d);
+      box.appendChild(row);
+    });
+  }
+  function publishDraft(id) {
+    var p = S.drafts.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+    var ps = S.posts.slice(); ps.unshift(p);
+    var ds = S.drafts.filter(function (x) { return x.id !== id; });
+    setStatus('جاري النشر…');
+    writeFile('posts.json', ps, 'نشر مسودة: ' + (p.title || '').slice(0, 40))
+      .then(function () { return writeFile('drafts.json', ds, 'شيل المسودة بعد النشر'); })
+      .then(function () { S.posts = ps; S.drafts = ds; setStatus('اتنشر'); renderHome(); renderPosts(); renderDrafts(); })
+      .catch(function (e) { say('pl-msg', 'فشل: ' + e.message, true); });
+  }
+  function dropDraft(id) {
+    if (!confirm('حذف المسودة؟')) return;
+    var ds = S.drafts.filter(function (x) { return x.id !== id; });
+    writeFile('drafts.json', ds, 'حذف مسودة').then(function () { S.drafts = ds; renderHome(); renderDrafts(); })
+      .catch(function (e) { say('pl-msg', 'فشل: ' + e.message, true); });
+  }
 
   function delPost(id) {
     if (!confirm('متأكد تحذف المنشور ده؟')) return;
