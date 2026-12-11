@@ -54,7 +54,7 @@
       scored.push({ i: i, ln: ln, sec: sec, sc: always ? 99 : (i < 6 ? 60 - i : score(ln, ks)) });
     });
     scored.sort(function (a, b) { return b.sc - a.sc || a.i - b.i; });
-    scored.forEach(function (o) { if (o.sc > 0 && total + o.ln.length < 7000) { out.push(o); total += o.ln.length; } });
+    scored.forEach(function (o) { if (o.sc > 0 && out.length < 16 && total + o.ln.length < 4200) { out.push(o); total += o.ln.length; } });
     out.sort(function (a, b) { return a.i - b.i; });
     var res = [];
     out.forEach(function (o) { if (o.sec !== lastSec) { res.push(o.sec); lastSec = o.sec; } res.push(o.ln); });
@@ -89,7 +89,7 @@
     var wait = add("bot", "بفكر...");
     loadKb().then(function () {
     var sys = "أنت مساعد موقع «طارق الجندي»، موقع إخباري بيجمع كل اللي ينشره طارق الجندي على فيسبوك عن قرية برطباط ومركز مغاغة ومحافظة المنيا. رد بالعربية المصرية البسيطة، مختصر وواضح.\n" +
-      "اعتمد على المنشورات اللي تحت. ممنوع تألّف أخبار أو أسماء أو أرقام أو مواعيد مش موجودة فيها. لو السؤال عن حاجة مش في المنشورات، قول بصراحة إنها مش على الموقع واقترح يسأل الإدارة من صفحة تواصل.\n" +
+      "المنشورات اللي تحت هي مصدرك الوحيد عن القرية والأخبار. لو فيها منشور فيه كلمة من كلمات السؤال، لازم تجاوب منه وتذكر التاريخ. ممنوع تقول «مفيش منشورات» وفيه منشور مطابق. ممنوع تألّف أسماء أو أرقام أو مواعيد. لو فعلًا مفيش أي منشور قريب من السؤال، قول إنها مش على الموقع واقترح صفحة تواصل.\n" +
       "لو السؤال عام (مش عن القرية ولا المنشورات)، جاوب من معرفتك باختصار ونبّه إنك ممكن تغلط في المعلومات الحديثة. في الأسئلة الطبية أو القانونية انصح بسؤال مختص. متدّعيش إنك إنسان.\n\nمنشورات الموقع:\n" + (kb ? pick(q) : "(لسه بيتحمّل)");
     hist.push({ role: "user", content: q }); hist = hist.slice(-8);
     var arr = [{ role: "system", content: sys }].concat(hist);
