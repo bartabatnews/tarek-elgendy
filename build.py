@@ -88,7 +88,8 @@ def deck_of(p, n=230):
 def head(title, desc, prefix, canonical, extra="", og_image="img/logo.jpg", jsonld=None, kind="website"):
     jl = ""
     if jsonld:
-        jl = '<script type="application/ld+json">%s</script>' % json.dumps(jsonld, ensure_ascii=False)
+        blocks = jsonld if isinstance(jsonld, list) else [jsonld]
+        jl = "\n".join('<script type="application/ld+json">%s</script>' % json.dumps(b, ensure_ascii=False).replace("</", "<\\/") for b in blocks)
     return f"""<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -272,12 +273,18 @@ def build_index(posts, st):
   <div class="sec"><h2>أرشيف الشهور</h2><a class="more" href="archive.html">كل الأرشيف ←</a></div>
   <div class="months">{mlist}</div>
 """
-    jsonld = {"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "url": SITE,
-              "inLanguage": "ar", "description": DESC,
-              "potentialAction": {"@type": "SearchAction", "target": SITE + "search.html?q={search_term_string}",
-                                  "query-input": "required name=search_term_string"},
-              "publisher": {"@type": "NewsMediaOrganization", "name": NAME, "url": SITE}}
-    html_out = head("%s | %s" % (NAME, TAGLINE), DESC, prefix, SITE, og_image=lead["images"][0] if lead["images"] else "img/logo.jpg", jsonld=jsonld)
+    jsonld = [{"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "url": SITE,
+               "inLanguage": "ar", "description": DESC,
+               "potentialAction": {"@type": "SearchAction", "target": SITE + "search.html?q={search_term_string}",
+                                   "query-input": "required name=search_term_string"},
+               "publisher": {"@id": SITE + "#org"}},
+              {"@context": "https://schema.org", "@type": "NewsMediaOrganization", "@id": SITE + "#org",
+               "name": NAME, "url": SITE, "sameAs": [PAGE_URL],
+               "logo": {"@type": "ImageObject", "url": SITE + "img/icon-192.png", "width": 192, "height": 192}},
+              {"@context": "https://schema.org", "@type": "ItemList", "name": "أحدث المنشورات",
+               "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": "%spost/%s.html" % (SITE, p["id"])}
+                                   for i, p in enumerate(posts[:10])]}]
+    html_out = head("%s | %s" % (NAME, TAGLINE), DESC, prefix, SITE, og_image=lead["images"][0] if lead["images"] else "img/logo.jpg", jsonld=jsonld, extra='<meta name="robots" content="max-image-preview:large">')
     html_out += header(prefix, "home") + body + footer(prefix, posts[0]["date"])
     return html_out
 
@@ -318,13 +325,21 @@ def build_post(p, posts, st):
     rel = [x for x in posts if x["id"] != p["id"] and x["cat"] == p["cat"]][:3] or [x for x in posts if x["id"] != p["id"]][:3]
     rel_html = "".join('<li><a href="%s.html">%s</a> <span>· %s</span></li>' % (r["id"], esc(r["title"]), ar_date(r["date"], with_day=False)) for r in rel)
     desc = shorten(p.get("text") or p.get("title"), 155)
+    _logo = {"@type": "ImageObject", "url": SITE + "img/icon-192.png", "width": 192, "height": 192}
     jsonld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": p["title"],
+              "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url},
               "datePublished": p["date"], "dateModified": p["date"], "inLanguage": "ar",
-              "description": desc, "articleSection": p["cat"],
+              "description": desc, "articleSection": p["cat"], "isAccessibleForFree": True,
               "image": [SITE + i for i in p["images"][:3]] or [SITE + "img/logo.jpg"],
-              "author": {"@type": "Person", "name": NAME},
-              "publisher": {"@type": "NewsMediaOrganization", "name": NAME, "logo": {"@type": "ImageObject", "url": SITE + "img/icon-192.png"}},
-              "mainEntityOfPage": url}
+              "author": {"@type": "Person", "name": NAME, "url": PAGE_URL},
+              "publisher": {"@type": "NewsMediaOrganization", "name": NAME, "url": SITE, "logo": _logo},
+              "isPartOf": {"@type": "WebSite", "name": NAME, "url": SITE}}
+    breadcrumb = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": NAME, "item": SITE},
+        {"@type": "ListItem", "position": 2, "name": p["cat"], "item": "%ssection/%s.html" % (SITE, SLUG.get(p["cat"], "news"))},
+        {"@type": "ListItem", "position": 3, "name": p["title"]}]}
+    og_extra = ('<meta property="article:published_time" content="%s">\n<meta property="article:section" content="%s">\n'
+                '<meta property="article:author" content="%s">\n<meta name="robots" content="max-image-preview:large">') % (p["date"], esc(p["cat"]), esc(NAME))
     _paras = paragraphs(p['text'])
     _first = _paras.split("\n")[0] if _paras else ""
     if _first and p['title'] and _first.replace("<p>", "").replace("</p>", "").strip().startswith(p['title'].rstrip("…")[:40]):
@@ -345,7 +360,7 @@ def build_post(p, posts, st):
   </div>
 """
     return head(p["title"] + " | " + NAME, desc, prefix, url,
-                og_image=p["images"][0] if p["images"] else "img/logo.jpg", jsonld=jsonld, kind="article") \
+                og_image=p["images"][0] if p["images"] else "img/logo.jpg", jsonld=[jsonld, breadcrumb], kind="article", extra=og_extra) \
         + header(prefix) + body + footer(prefix, posts[0]["date"])
 
 
@@ -388,7 +403,8 @@ def build_search(posts, st):
   <p class="hint" id="hint">اكتب كلمتين على الأقل للبحث في كل المنشورات.</p>
   <div class="res" id="res"></div>
 """
-    return head("بحث | " + NAME, "ابحث في كل منشورات موقع %s." % NAME, prefix, SITE + "search.html") \
+    return head("بحث | " + NAME, "ابحث في كل منشورات موقع %s." % NAME, prefix, SITE + "search.html",
+                extra='<meta name="robots" content="noindex,follow">') \
         + header(prefix, "search") + body + footer(prefix, posts[0]["date"])
 
 
@@ -453,19 +469,22 @@ def build_404(posts, st):
     <p>يمكن الرابط قديم أو الخبر اتحذف. جرّب من الرئيسية أو من البحث.</p>
     <p><a class="btn" href="index.html">الرئيسية</a> <a class="btn ghost" href="search.html">بحث</a></p></div>
 """
-    return head("الصفحة مش موجودة | " + NAME, "الصفحة غير موجودة.", prefix, SITE + "404.html") \
+    return head("الصفحة مش موجودة | " + NAME, "الصفحة غير موجودة.", prefix, SITE + "404.html",
+                extra='<meta name="robots" content="noindex,follow">') \
         + header(prefix) + body + footer(prefix, posts[0]["date"] if posts else None)
 
 
 def build_sitemap(posts):
-    urls = [("", "index.html"), ("", "news.html"), ("", "archive.html"), ("", "search.html"),
-            ("", "about.html"), ("", "contact.html")]
-    urls += [("section/", s + ".html") for c, s in CATS]
-    rows = []
-    for pre, f in urls:
-        rows.append("<url><loc>%s%s%s</loc><changefreq>daily</changefreq></url>" % (SITE, pre, f))
-    for p in posts:
-        rows.append("<url><loc>%spost/%s.html</loc><lastmod>%s</lastmod></url>" % (SITE, p["id"], p["date"][:10]))
+    newest = max((p["date"][:10] for p in posts), default="2026-12-11")
+    rows = ["<url><loc>%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>" % (SITE, newest)]
+    for f in ("news.html", "archive.html"):
+        rows.append("<url><loc>%s%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>" % (SITE, f, newest))
+    for c, s in CATS:
+        rows.append("<url><loc>%ssection/%s.html</loc><lastmod>%s</lastmod><changefreq>daily</changefreq><priority>0.6</priority></url>" % (SITE, s, newest))
+    for f in ("about.html", "contact.html"):
+        rows.append("<url><loc>%s%s</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>" % (SITE, f))
+    for p in sorted(posts, key=lambda x: x["date"], reverse=True):
+        rows.append("<url><loc>%spost/%s.html</loc><lastmod>%s</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>" % (SITE, p["id"], p["date"][:10]))
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s\n</urlset>\n' % "\n".join(rows)
 
 
