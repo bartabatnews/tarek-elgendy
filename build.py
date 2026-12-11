@@ -173,6 +173,7 @@ def footer(prefix, last_iso=None):
   <div class="fine"><span>© {ar(datetime.date.today().year)} {NAME} · برطباط، مغاغة، المنيا</span><span>آخر تحديث {upd}</span></div>
 </footer>
 <script src="{prefix}app.js" defer></script>
+<script src="{prefix}ai.js" defer></script>
 </body>
 </html>
 """
@@ -536,8 +537,28 @@ self.addEventListener('fetch', e => {
 """ % (json.dumps(shell), json.dumps(imgs))
 
 
+def write_kb(posts):
+    lines = ["== عن الموقع ==",
+             "- «طارق الجندي» موقع إخباري بيجمع كل اللي ينشره طارق الجندي على فيسبوك عن قرية برطباط ومركز مغاغة ومحافظة المنيا.",
+             "- الموقع بيحدّث نفسه تلقائيًا بعد حوالي نص ساعة من كل منشور على البروفايل.",
+             "- للتصحيح أو إرسال خبر: صفحة تواصل في الموقع، أو واتساب الإدارة.",
+             "",
+             "== قواعد ==",
+             "- المنشورات تحت منقولة من بروفايله على فيسبوك زي ما هي، وممكن تكون مشاركات من صفحات تانية.",
+             "- مفيش تأليف: أي معلومة مش في المنشورات متتقالش كأنها حقيقة.",
+             "",
+             "== منشورات الصفحة (الأحدث أولًا) =="]
+    for p in posts[:120]:
+        d = str(p.get("date") or "")[:10]
+        t = (p.get("title") or "").strip()
+        body = re.sub(r"\s+", " ", (p.get("text") or "")).strip()[:260]
+        lines.append("- [%s] %s | %s | %s" % (p.get("cat", ""), d, t, body))
+    open(os.path.join(ROOT, "data", "kb.txt"), "w", encoding="utf-8").write("\n".join(lines))
+
+
 def main():
     posts, st = load()
+    write_kb(posts)
     os.makedirs(os.path.join(ROOT, "post"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "section"), exist_ok=True)
 
