@@ -10,6 +10,14 @@ TAGLINE = "جريدة القرية"
 PAGE_URL = "https://www.facebook.com/tarek.elgendy.940"
 DESC = "كل ما ينشره طارق الجندي على فيسبوك: أخبار برطباط ومغاغة والمنيا، تعليم، رياضة، مناسبات، ثقافة وفيديو."
 
+try:
+    _cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
+    NAME = _cfg.get("site_name") or NAME
+    DESC = _cfg.get("site_desc") or DESC
+    PAGE_URL = _cfg.get("fb_url") or PAGE_URL
+except Exception:
+    _cfg = {}
+
 AR_D = "٠١٢٣٤٥٦٧٨٩"
 MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 WDAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
@@ -63,7 +71,7 @@ def load():
         st = {}
     dead = set(st.get("deleted_ids", []))
     posts = [p for p in posts if p["id"] not in dead]
-    posts.sort(key=lambda p: p["date"], reverse=True)
+    posts.sort(key=lambda p: (0 if p.get("pinned") else 1, str(p.get("date") or "")))
     return posts, st
 
 

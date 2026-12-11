@@ -2,87 +2,193 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>لوحة التحكم | طارق الجندي</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#f3ecdc">
 <link rel="icon" href="img/logo.jpg" sizes="any">
 <link rel="stylesheet" href="style.css">
 <style>
-.login{max-width:460px;margin:40px auto;border:1px solid var(--rule2);padding:22px;background:var(--card)}
-.login h1{font-size:30px;margin-bottom:6px}
+:root{--adm-gap:14px}
+body{background:var(--paper)}
+.login{max-width:460px;margin:34px auto;border:1px solid var(--rule2);padding:22px;background:var(--card)}
+.login h1{font-size:28px;margin-bottom:6px}
 .login p{font-size:15px;color:var(--muted);margin-bottom:14px}
-#app[hidden],#login[hidden]{display:none}
-.panel .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.mini{font-size:13px;color:var(--muted)}
-.tag-sel{display:flex;gap:6px;flex-wrap:wrap}
-.tag-sel button{font-family:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;cursor:pointer}
-.tag-sel button.on{background:var(--red);color:#fff;border-color:var(--red)}
-@media(max-width:640px){.panel .row2{grid-template-columns:1fr}}
+[hidden]{display:none !important}
+.dash{display:grid;gap:var(--adm-gap)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0;border-bottom:2px solid var(--ink);position:sticky;top:0;background:var(--paper);z-index:5;-webkit-overflow-scrolling:touch}
+.tabs button{font-family:inherit;font-size:15px;white-space:nowrap;padding:9px 14px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:999px;cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.card{border:1px solid var(--rule2);background:var(--card);padding:16px}
+.card h2{font-size:20px;margin-bottom:10px}
+.card h3{font-size:16px;margin:12px 0 6px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{border:1px solid var(--rule);padding:10px;text-align:center;background:var(--paper)}
+.stat b{display:block;font-size:26px;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.row2{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:560px){.row2{grid-template-columns:1fr 1fr}}
+.field{display:block;margin-bottom:10px;font-size:15px}
+.field input,.field textarea,.field select{width:100%;font-family:inherit;font-size:16px;padding:10px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);margin-top:4px}
+.field textarea{min-height:120px;resize:vertical}
+.btn{font-family:inherit;font-size:16px;padding:11px 18px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer;border-radius:4px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.red{background:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.5}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.msg{font-size:14px;margin-top:8px;min-height:18px}
+.msg.ok{color:#1a7a3a}.msg.bad{color:var(--red)}
+.arow{display:flex;align-items:center;gap:10px;border-bottom:1px dotted var(--rule);padding:9px 0;font-size:15px}
+.arow .t{flex:1;min-width:0}
+.arow .t b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .t span{font-size:12px;color:var(--muted)}
+.arow button{font-family:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:4px;cursor:pointer}
+.arow button.del{color:var(--red);border-color:var(--red)}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;background:var(--red);color:#fff;margin-inline-start:6px}
+.badge.g{background:#1a7a3a}
+.pill{display:inline-block;font-size:12px;padding:3px 9px;border:1px solid var(--rule);border-radius:999px;color:var(--muted)}
+.switch{display:flex;align-items:center;gap:10px;font-size:16px;margin:8px 0}
+.switch input{width:22px;height:22px}
+.prev{border:1px dashed var(--rule2);padding:14px;background:var(--paper);margin-top:10px}
+.prev h4{font-size:20px;margin-bottom:6px}
+.prev p{font-size:15px;line-height:1.8;white-space:pre-wrap}
+.prev img{max-width:100%;margin-top:8px}
+#p-prev img{width:84px;height:84px;object-fit:cover;border:1px solid var(--rule)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font-family:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;cursor:pointer}
+.chips button.on{background:var(--red);color:#fff;border-color:var(--red)}
+.log{font-size:13px;color:var(--muted);max-height:220px;overflow:auto}
+.log div{padding:4px 0;border-bottom:1px dotted var(--rule)}
+.sel{width:22px;height:22px;flex:0 0 auto}
+.foot{font-size:12px;color:var(--muted);text-align:center;padding:18px 0}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <div class="page-head"><h1>لوحة التحكم</h1><a class="more" href="index.html">← رجوع للموقع</a></div>
+  <div class="page-head"><h1>لوحة التحكم</h1><a class="more" href="index.html">← الموقع</a></div>
 
   <div id="login" class="login">
     <h1>دخول الإدارة</h1>
-    <p>اكتب الإيميل ومفتاح النشر اللي وصلك. المفتاح بيتخزن على جهازك بس.</p>
+    <p>اكتب الإيميل ومفتاح النشر. المفتاح بيتخزن على جهازك بس.</p>
     <form class="form" id="f-login" style="padding:0">
-      <label>الإيميل<input id="l-email" type="email" dir="ltr" autocomplete="username" value="mohamedhanymo082@gmail.com"></label>
-      <label>مفتاح النشر<input id="l-key" type="password" dir="ltr" autocomplete="current-password" placeholder="github_pat_…" required></label>
-      <div><button class="btn" type="submit">دخول</button></div>
+      <label class="field">الإيميل<input id="l-email" type="email" dir="ltr" autocomplete="username" value="mohamedhanymo082@gmail.com"></label>
+      <label class="field">مفتاح النشر<input id="l-key" type="password" dir="ltr" autocomplete="current-password" placeholder="github_pat_…" required></label>
+      <div class="btnrow"><button class="btn" type="submit">دخول</button></div>
       <p class="msg" id="l-msg" role="status"></p>
     </form>
   </div>
 
-  <div id="app" class="admin" hidden>
-    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div><b id="who"></b> <span class="mini" id="status">جاهز</span></div>
+  <div id="app" hidden>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><b id="who"></b><div class="pill" id="status">جاهز</div></div>
       <button class="btn ghost" type="button" id="logout">خروج</button>
     </div>
 
-    <div class="panel">
-      <h2>نشر منشور جديد</h2>
-      <form class="form" id="f-post" style="padding:0">
-        <div class="row2">
-          <label>القسم
-            <select id="p-cat">
-              <option>أخبار</option><option>تعليم</option><option>رياضة</option><option>مناسبات</option><option>ثقافة</option><option>دين</option><option>فيديو</option>
-            </select>
-          </label>
-          <label>العنوان (سطر واحد)<input id="p-title" maxlength="120" required></label>
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="home" class="on">الرئيسية</button>
+      <button type="button" data-tab="new">منشور جديد</button>
+      <button type="button" data-tab="posts">المنشورات</button>
+      <button type="button" data-tab="sync">المزامنة</button>
+      <button type="button" data-tab="settings">الإعدادات</button>
+    </nav>
+
+    <section id="tab-home" class="dash" style="margin-top:14px">
+      <div class="stats">
+        <div class="stat"><b id="c-posts">—</b><span>منشور على الموقع</span></div>
+        <div class="stat"><b id="c-drafts">—</b><span>مسودة</span></div>
+        <div class="stat"><b id="c-deleted">—</b><span>محذوف</span></div>
+        <div class="stat"><b id="c-tips">—</b><span>رسالة جديدة</span></div>
+      </div>
+      <div class="card">
+        <h2>المزامنة</h2>
+        <div id="h-sync" class="pill">…</div>
+        <p class="msg" id="h-last" style="color:var(--muted)"></p>
+        <div class="btnrow"><button class="btn" type="button" id="b-syncnow">مزامنة دلوقتي</button></div>
+        <p class="msg" id="h-req"></p>
+      </div>
+      <div class="card">
+        <h2>آخر المنشورات</h2>
+        <div id="h-posts" class="mini">…</div>
+      </div>
+    </section>
+
+    <section id="tab-new" class="dash" style="margin-top:14px" hidden>
+      <div class="card">
+        <h2 id="ed-title">منشور جديد</h2>
+        <label class="field">القسم
+          <select id="p-cat"><option>أخبار</option><option>تعليم</option><option>رياضة</option><option>مناسبات</option><option>ثقافة</option><option>دين</option><option>فيديو</option></select>
+        </label>
+        <label class="field">العنوان (سطر واحد)<input id="p-title" maxlength="140"></label>
+        <label class="field">نص المنشور<textarea id="p-text" maxlength="12000"></textarea></label>
+        <label class="field">صور (حتى ٣ صور — بتتصغّر تلقائيًا)<input id="p-img" type="file" accept="image/*" multiple></label>
+        <div id="p-prev" class="chips"></div>
+        <label class="field">رابط فيديو فيسبوك (اختياري)<input id="p-video" dir="ltr" placeholder="https://www.facebook.com/..."></label>
+        <label class="switch"><input type="checkbox" id="p-pin"> ثبّت المنشور في أول الموقع</label>
+        <div class="btnrow">
+          <button class="btn" type="button" id="b-publish">نشر على الموقع</button>
+          <button class="btn ghost" type="button" id="b-draft">حفظ كمسودة</button>
+          <button class="btn ghost" type="button" id="b-preview">معاينة</button>
+          <button class="btn ghost" type="button" id="b-clear">تفريغ</button>
         </div>
-        <label>نص المنشور<textarea id="p-text" maxlength="8000" required></textarea></label>
-        <label>صور (حتى ٣ صور — بتتصغّر تلقائيًا)<input id="p-img" type="file" accept="image/*" multiple></label>
-        <div id="p-prev" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-        <label>رابط فيديو فيسبوك (اختياري)<input id="p-video" dir="ltr" placeholder="https://www.facebook.com/..."></label>
-        <div><button class="btn" type="submit" id="p-go">نشر على الموقع</button></div>
         <p class="msg" id="p-msg" role="status"></p>
-      </form>
-    </div>
+        <div id="p-preview" class="prev" hidden></div>
+      </div>
+      <div class="card">
+        <h2>استيراد من فيسبوك</h2>
+        <p class="mini">الصق لينك منشور من فيسبوك، والمزامنة الجاية هتجيب النص والصور لوحدها (قراءة مجهولة، وبتقف لو فيسبوك حبس الصفحة).</p>
+        <label class="field">لينك المنشور<input id="imp-url" dir="ltr" placeholder="https://www.facebook.com/.../posts/..."></label>
+        <div class="btnrow"><button class="btn ghost" type="button" id="b-import">أضف للاستيراد</button></div>
+        <p class="msg" id="imp-msg"></p>
+      </div>
+    </section>
 
-    <div class="panel">
-      <h2>مزامنة فيسبوك</h2>
-      <label class="switch"><input type="checkbox" id="sync-on"> تشغيل المزامنة التلقائية (كل ٣٠ دقيقة)</label>
-      <p class="mini" id="sync-info">…</p>
-      <p class="msg" id="s-msg" role="status"></p>
-    </div>
+    <section id="tab-posts" class="dash" style="margin-top:14px" hidden>
+      <div class="card">
+        <h2>المنشورات على الموقع</h2>
+        <label class="field">بحث<input id="q" placeholder="اكتب كلمة من العنوان أو النص"></label>
+        <div class="btnrow">
+          <button class="btn red" type="button" id="b-bulkdel">حذف المحدد</button>
+          <button class="btn ghost" type="button" id="b-backup">تنزيل نسخة احتياطية</button>
+        </div>
+        <p class="msg" id="pl-msg"></p>
+        <div id="posts" class="mini">…</div>
+      </div>
+      <div class="card">
+        <h2>المحذوف <span class="mini" id="del-count"></span></h2>
+        <div id="deleted" class="mini">…</div>
+      </div>
+    </section>
 
-    <div class="panel">
-      <h2>الرسائل الواردة <span class="mini" id="tips-count"></span></h2>
-      <div id="tips" class="mini">…</div>
-    </div>
+    <section id="tab-sync" class="dash" style="margin-top:14px" hidden>
+      <div class="card">
+        <h2>مزامنة فيسبوك</h2>
+        <label class="switch"><input type="checkbox" id="sync-on"> تشغيل المزامنة التلقائية (كل ٣٠ دقيقة)</label>
+        <p class="mini" id="sync-info">…</p>
+        <p class="msg" id="s-msg" role="status"></p>
+        <h3>آخر المحاولات</h3>
+        <div class="log" id="sync-log">…</div>
+      </div>
+    </section>
 
-    <div class="panel">
-      <h2>المنشورات على الموقع <span class="mini" id="posts-count"></span></h2>
-      <div id="posts" class="mini">…</div>
-    </div>
+    <section id="tab-settings" class="dash" style="margin-top:14px" hidden>
+      <div class="card">
+        <h2>إعدادات الموقع</h2>
+        <label class="field">اسم الموقع<input id="st-name" maxlength="60"></label>
+        <label class="field">وصف الموقع<input id="st-desc" maxlength="200"></label>
+        <label class="field">صفحة فيسبوك التي يتابعها الموقع<input id="st-fb" dir="ltr"></label>
+        <label class="field">المنشورات الجديدة من فيسبوك
+          <select id="st-mode"><option value="live">تنشر على الموقع فورًا</option><option value="draft">تتحفظ كمسودة للمراجعة</option></select>
+        </label>
+        <div class="btnrow"><button class="btn" type="button" id="b-savecfg">حفظ الإعدادات</button></div>
+        <p class="msg" id="st-msg"></p>
+        <p class="mini">تغيير اسم الموقع أو وصفه بيظهر بعد إعادة بناء الموقع في المزامنة الجاية.</p>
+      </div>
+    </section>
+
+    <p class="foot">لوحة تحكم موقع طارق الجندي</p>
   </div>
 </main>
-<footer>
-  <div class="fine" style="border:0;margin:0"><span>© طارق الجندي</span><span>لوحة التحكم</span></div>
-</footer>
 <script src="admin.js"></script>
 </body>
 </html>

@@ -1,55 +1,52 @@
-/* لوحة تحكم موقع طارق الجندي — كل البيانات في مستودع GitHub */
+/* لوحة تحكم موقع طارق الجندي — بيانات الموقع كلها في مستودع GitHub */
 (function () {
-  var OWNER = 'bartabatnews', REPO = 'tarek-elgendy', TIPS_REPO = 'tarek-tips', BRANCH = 'main';
+  var OWNER = 'bartabatnews', REPO = 'tarek-elgendy', BRANCH = 'main';
   var API = 'https://api.github.com';
   var $ = function (id) { return document.getElementById(id); };
-  var KEY = '';
-  try { KEY = localStorage.getItem('tg_key') || ''; } catch (e) {}
-  var EMAIL = '';
-  try { EMAIL = localStorage.getItem('tg_email') || 'mohamedhanymo082@gmail.com'; } catch (e) {}
-  var postsCache = null, settingsCache = null, postsSha = null, settingsSha = null;
+  var KEY = '', EMAIL = '';
+  try { KEY = localStorage.getItem('tg_key') || ''; EMAIL = localStorage.getItem('tg_email') || 'mohamedhanymo082@gmail.com'; } catch (e) {}
 
-  function say(id, txt, bad) {
-    var el = $(id); if (!el) return;
-    el.textContent = txt; el.className = 'msg ' + (bad ? 'bad' : 'ok');
-  }
+  var S = { posts: [], drafts: [], deleted: [], settings: {}, config: {}, log: [], requests: [], sha: {} };
+  var editingId = null, imgs = [];
+
+  function say(id, t, bad) { var el = $(id); if (!el) return; el.textContent = t || ''; el.className = 'msg ' + (bad ? 'bad' : 'ok'); }
+  function setStatus(t) { var el = $('status'); if (el) el.textContent = t; }
+
   function gh(path, opts) {
     opts = opts || {};
-    opts.headers = Object.assign({
-      'Authorization': 'Bearer ' + KEY,
-      'Accept': 'application/vnd.github+json',
-      'Content-Type': 'application/json'
-    }, opts.headers || {});
+    opts.headers = Object.assign({ 'Authorization': 'Bearer ' + KEY, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' }, opts.headers || {});
     return fetch(API + path, opts).then(function (r) {
       return r.text().then(function (t) {
         var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
-        if (!r.ok) { var msg = (d && d.message) || ('HTTP ' + r.status); throw new Error(msg); }
+        if (!r.ok) throw new Error((d && d.message) || ('HTTP ' + r.status));
         return d;
       });
     });
   }
-  function getFile(repo, path) {
-    return gh('/repos/' + OWNER + '/' + repo + '/contents/' + path + '?ref=' + BRANCH + '&t=' + Date.now())
-      .then(function (d) {
-        var bin = atob(d.content.replace(/\n/g, ''));
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return { sha: d.sha, text: new TextDecoder('utf-8').decode(bytes) };
-      });
-  }
-  function putFile(repo, path, contentB64, sha, message) {
-    var body = { message: message, content: contentB64, branch: BRANCH };
-    if (sha) body.sha = sha;
-    return gh('/repos/' + OWNER + '/' + repo + '/contents/' + path, { method: 'PUT', body: JSON.stringify(body) });
-  }
   function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
-  function toB64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function unb64(s) {
+    var bin = atob((s || '').replace(/\n/g, '')), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+  function readFile(name, fallback) {
+    return gh('/repos/' + OWNER + '/' + REPO + '/contents/data/' + name + '?ref=' + BRANCH + '&t=' + Date.now())
+      .then(function (d) { S.sha[name] = d.sha; var t = unb64(d.content); return t ? JSON.parse(t) : fallback; })
+      .catch(function () { S.sha[name] = null; return fallback; });
+  }
+  function writeFile(name, obj, message) {
+    var body = { message: message, content: b64(JSON.stringify(obj, null, 1)), branch: BRANCH };
+    if (S.sha[name]) body.sha = S.sha[name];
+    return gh('/repos/' + OWNER + '/' + REPO + '/contents/data/' + name, { method: 'PUT', body: JSON.stringify(body) })
+      .then(function (d) { if (d && d.content) S.sha[name] = d.content.sha; return d; });
+  }
+  function uploadImage(path, b64data, message) {
+    return gh('/repos/' + OWNER + '/' + REPO + '/contents/' + path, { method: 'PUT', body: JSON.stringify({ message: message, content: b64data, branch: BRANCH }) });
+  }
 
-  /* ---------------- الدخول ---------------- */
+  /* ---------- الدخول ---------- */
   function verify(token) {
-    return fetch(API + '/repos/' + OWNER + '/' + REPO, {
-      headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' }
-    }).then(function (r) { return r.ok; });
+    return fetch(API + '/repos/' + OWNER + '/' + REPO, { headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } }).then(function (r) { return r.ok; });
   }
   $('f-login').addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -62,70 +59,118 @@
       enter();
     }).catch(function () { say('l-msg', 'مش قادر أوصل لجيت هاب. اتأكد من النت.', true); });
   });
-  $('logout').addEventListener('click', function () {
-    try { localStorage.removeItem('tg_key'); } catch (e) {}
-    KEY = ''; location.reload();
-  });
+  $('logout').addEventListener('click', function () { try { localStorage.removeItem('tg_key'); } catch (e) {} KEY = ''; location.reload(); });
 
   function enter() {
-    $('login').hidden = true; $('app').hidden = false;
-    $('who').textContent = EMAIL;
-    loadPosts(); loadSettings(); loadTips();
+    $('login').hidden = true; $('app').hidden = false; $('who').textContent = EMAIL;
+    loadAll();
   }
   if (KEY) verify(KEY).then(function (ok) { if (ok) enter(); });
 
-  /* ---------------- المنشورات ---------------- */
-  function loadPosts() {
-    $('posts').textContent = '…';
-    getFile(REPO, 'data/posts.json').then(function (f) {
-      postsSha = f.sha;
-      postsCache = JSON.parse(f.text);
-      renderPosts();
-    }).catch(function (e) { $('posts').textContent = 'مش قادر أحمّل المنشورات: ' + e.message; });
-  }
-  function arDate(iso) {
-    try {
-      var d = new Date(iso);
-      return d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    } catch (e) { return iso; }
-  }
-  function renderPosts() {
-    var box = $('posts'); box.innerHTML = '';
-    $('posts-count').textContent = '(' + postsCache.length + ')';
-    postsCache.slice(0, 60).forEach(function (p) {
-      var row = document.createElement('div'); row.className = 'arow';
-      var t = document.createElement('div'); t.className = 't';
-      t.textContent = '[' + p.cat + '] ' + (p.title || '').slice(0, 80) + ' — ' + arDate(p.date) + (p.origin === 'site' ? ' · من الموقع' : ' · من فيسبوك');
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'del'; b.textContent = 'حذف';
-      b.addEventListener('click', function () { delPost(p); });
-      row.append(t, b); box.appendChild(row);
+  /* ---------- تبويبات ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      ['home', 'new', 'posts', 'sync', 'settings'].forEach(function (t) { $('tab-' + t).hidden = (t !== b.dataset.tab); });
+      window.scrollTo(0, 0);
     });
-    if (!postsCache.length) box.textContent = 'مفيش منشورات.';
-  }
-  function delPost(p) {
-    if (!confirm('متأكد تحذف: ' + (p.title || '').slice(0, 60) + '؟')) return;
-    var rest = postsCache.filter(function (x) { return x.id !== p.id; });
-    $('status').textContent = 'جاري الحذف…';
-    putFile(REPO, 'data/posts.json', toB64(JSON.stringify(rest, null, 1)), postsSha, 'حذف منشور: ' + p.id)
-      .then(function () {
-        postsCache = rest;
-        if (p.origin === 'facebook') {
-          return getFile(REPO, 'data/settings.json').then(function (f) {
-            var st = JSON.parse(f.text);
-            st.deleted_ids = (st.deleted_ids || []).concat([p.id]);
-            return putFile(REPO, 'data/settings.json', toB64(JSON.stringify(st, null, 1)), f.sha, 'تسجيل حذف: ' + p.id);
-          });
-        }
-      })
-      .then(function () { $('status').textContent = 'اتحذف. الموقع هيتحدّث خلال دقيقة.'; loadPosts(); loadSettings(); })
-      .catch(function (e) { $('status').textContent = 'فشل الحذف: ' + e.message; });
+  });
+  function goTab(t) { var b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.click(); }
+
+  /* ---------- تحميل ---------- */
+  function loadAll() {
+    setStatus('جاري التحميل…');
+    Promise.all([
+      readFile('posts.json', []), readFile('drafts.json', []), readFile('deleted.json', []),
+      readFile('settings.json', {}), readFile('config.json', {}), readFile('sync_log.json', []), readFile('requests.json', [])
+    ]).then(function (r) {
+      S.posts = r[0] || []; S.drafts = r[1] || []; S.deleted = r[2] || [];
+      S.settings = r[3] || {}; S.config = r[4] || {}; S.log = r[5] || []; S.requests = r[6] || [];
+      setStatus('جاهز');
+      renderHome(); renderPosts(); renderDeleted(); renderSync(); renderSettings();
+    }).catch(function (e) { setStatus('خطأ في التحميل'); say('h-last', 'مش قادر أحمّل البيانات: ' + e.message, true); });
   }
 
-  /* ---------------- نشر منشور ---------------- */
-  var imgs = [];
+  /* ---------- الرئيسية ---------- */
+  function renderHome() {
+    $('c-posts').textContent = S.posts.length;
+    $('c-drafts').textContent = S.drafts.length;
+    $('c-deleted').textContent = S.deleted.length;
+    var tips = 0; try { tips = S.requests.filter(function (x) { return x.type === 'tip' && x.unread; }).length; } catch (e) {}
+    $('c-tips').textContent = tips;
+    var on = S.settings.sync_enabled !== false;
+    $('h-sync').textContent = on ? 'شغالة' : 'متوقفة';
+    $('h-sync').className = 'pill';
+    var last = S.log[0];
+    $('h-last').textContent = last ? ('آخر محاولة: ' + when(last.at) + ' — ' + (last.result || '')) : 'لسه ما اشتغلتش';
+    var box = $('h-posts'); box.innerHTML = '';
+    S.posts.slice(0, 5).forEach(function (p) { box.appendChild(postRow(p, { compact: true })); });
+    if (!S.posts.length) box.textContent = 'مفيش منشورات.';
+  }
+  $('b-syncnow').addEventListener('click', function () {
+    var req = S.requests.slice();
+    req.push({ type: 'sync', at: new Date().toISOString(), by: EMAIL });
+    say('h-req', 'جاري تسجيل الطلب…');
+    writeFile('requests.json', req, 'طلب مزامنة فورية').then(function () {
+      S.requests = req;
+      say('h-req', 'تم. المزامنة هتشتغل في الدورة الجاية (خلال نص ساعة على الأكثر).');
+    }).catch(function (e) { say('h-req', 'فشل: ' + e.message, true); });
+  });
+
+  function when(iso) {
+    try { return new Date(iso).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso || ''; }
+  }
+  function arDate(iso) {
+    try { return new Date(iso).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return iso; }
+  }
+
+  /* ---------- صف منشور ---------- */
+  function postRow(p, opt) {
+    opt = opt || {};
+    var row = document.createElement('div'); row.className = 'arow';
+    if (!opt.compact) {
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'sel'; cb.dataset.id = p.id;
+      row.appendChild(cb);
+    }
+    var t = document.createElement('div'); t.className = 't';
+    var title = document.createElement('b'); title.textContent = (p.pinned ? '📌 ' : '') + (p.title || p.text || '').slice(0, 70);
+    var meta = document.createElement('span'); meta.textContent = '[' + (p.cat || '') + '] ' + arDate(p.date) + (p.origin === 'site' ? ' · من اللوحة' : ' · من فيسبوك');
+    t.appendChild(title); t.appendChild(meta);
+    row.appendChild(t);
+    if (!opt.compact) {
+      var e = document.createElement('button'); e.type = 'button'; e.textContent = 'تعديل'; e.addEventListener('click', function () { editPost(p.id); });
+      var d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.textContent = 'حذف'; d.addEventListener('click', function () { delPost(p.id); });
+      var dup = document.createElement('button'); dup.type = 'button'; dup.textContent = 'تكرار'; dup.addEventListener('click', function () { duplicate(p.id); });
+      row.appendChild(e); row.appendChild(dup); row.appendChild(d);
+    }
+    return row;
+  }
+
+  /* ---------- المحرر ---------- */
+  function resetEditor() {
+    editingId = null; imgs = [];
+    $('ed-title').textContent = 'منشور جديد';
+    $('p-title').value = ''; $('p-text').value = ''; $('p-video').value = ''; $('p-pin').checked = false;
+    $('p-cat').value = 'أخبار'; $('p-prev').innerHTML = ''; $('p-preview').hidden = true; say('p-msg', '');
+  }
+  $('b-clear').addEventListener('click', resetEditor);
+
+  function editPost(id) {
+    var p = S.posts.filter(function (x) { return x.id === id; })[0] || S.drafts.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    editingId = id; imgs = (p.images || []).slice();
+    $('ed-title').textContent = 'تعديل منشور';
+    $('p-title').value = p.title || ''; $('p-text').value = p.text || ''; $('p-video').value = p.video_url || '';
+    $('p-pin').checked = !!p.pinned; $('p-cat').value = p.cat || 'أخبار';
+    $('p-prev').innerHTML = '';
+    imgs.forEach(function (src) { var i = document.createElement('img'); i.src = src; $('p-prev').appendChild(i); });
+    say('p-msg', 'بتعدّل منشور موجود.');
+    goTab('new'); window.scrollTo(0, 0);
+  }
+
   $('p-img').addEventListener('change', function (ev) {
-    imgs = []; $('p-prev').innerHTML = '';
-    var files = [].slice.call(ev.target.files).slice(0, 3);
+    var files = [].slice.call(ev.target.files).slice(0, 3 - imgs.length);
     files.forEach(function (f) {
       var r = new FileReader();
       r.onload = function () {
@@ -137,107 +182,223 @@
           c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
           var url = c.toDataURL('image/jpeg', 0.72);
           imgs.push(url);
-          var p = document.createElement('img'); p.src = url; p.style.cssText = 'width:90px;height:90px;object-fit:cover;border:1px solid var(--rule)';
-          $('p-prev').appendChild(p);
+          var p = document.createElement('img'); p.src = url; $('p-prev').appendChild(p);
         };
         im.src = r.result;
       };
       r.readAsDataURL(f);
     });
+    ev.target.value = '';
   });
 
-  $('f-post').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var title = $('p-title').value.trim(), text = $('p-text').value.trim(), cat = $('p-cat').value;
-    var vid = $('p-video').value.trim();
-    if (!title || !text) return;
-    $('p-go').disabled = true; say('p-msg', 'جاري النشر…');
-    var id = 'site-' + Date.now().toString(36);
+  $('b-preview').addEventListener('click', function () {
+    var box = $('p-preview');
+    box.innerHTML = '';
+    var h = document.createElement('h4'); h.textContent = $('p-title').value || '(بدون عنوان)';
+    var p = document.createElement('p'); p.textContent = $('p-text').value;
+    box.appendChild(h); box.appendChild(p);
+    imgs.forEach(function (s) { var i = document.createElement('img'); i.src = s; box.appendChild(i); });
+    box.hidden = false;
+  });
+
+  function collect() {
+    var title = $('p-title').value.trim(), text = $('p-text').value.trim();
+    if (!title && !text) { say('p-msg', 'اكتب عنوان أو نص الأول.', true); return null; }
     var now = new Date();
     var iso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    var paths = [], chain = Promise.resolve();
+    return {
+      id: editingId || ('site-' + Date.now().toString(36)),
+      date: iso, ai: false, comment: '', source: null,
+      title: title || text.slice(0, 60), text: text, duration: null, live: false,
+      video: !!$('p-video').value.trim(), video_url: $('p-video').value.trim(),
+      images: imgs.slice(), origin: 'site', cat: $('p-cat').value,
+      reactions: 0, comments: 0, pinned: $('p-pin').checked
+    };
+  }
+
+  function saveImages(id) {
+    var chain = Promise.resolve(), paths = [];
     imgs.forEach(function (dataUrl, i) {
-      var b = atob(dataUrl.split(',')[1]);
-      var bytes = new Uint8Array(b.length);
-      for (var j = 0; j < b.length; j++) bytes[j] = b.charCodeAt(j);
+      if (dataUrl.indexOf('data:') !== 0) { paths.push(dataUrl); return; }
       var path = 'img/' + id + '-' + (i + 1) + '.jpg';
       paths.push(path);
-      chain = chain.then(function () {
-        return putFile(REPO, path, btoa(String.fromCharCode.apply(null, bytes)), null, 'صورة: ' + path);
-      });
+      chain = chain.then(function () { return uploadImage(path, dataUrl.split(',')[1], 'صورة: ' + path); });
     });
-    chain.then(function () {
-      return getFile(REPO, 'data/posts.json');
-    }).then(function (f) {
-      var list = JSON.parse(f.text);
-      var post = {
-        id: id, date: iso, ai: false, comment: '', source: null, title: title, text: text,
-        duration: null, live: false, video: !!vid, video_url: vid, images: paths,
-        origin: 'site', cat: cat, reactions: 0, comments: 0
-      };
-      list.unshift(post);
-      return putFile(REPO, 'data/posts.json', toB64(JSON.stringify(list, null, 1)), f.sha, 'منشور جديد: ' + title.slice(0, 50));
+    return chain.then(function () { return paths; });
+  }
+
+  function publish(draft) {
+    var post = collect(); if (!post) return;
+    $('b-publish').disabled = true; $('b-draft').disabled = true;
+    say('p-msg', draft ? 'جاري حفظ المسودة…' : 'جاري النشر…');
+    var wasNew = !editingId;
+    saveImages(post.id).then(function (paths) {
+      post.images = paths;
+      if (draft) {
+        var ds = S.drafts.filter(function (x) { return x.id !== post.id; }); ds.unshift(post);
+        return writeFile('drafts.json', ds, 'مسودة: ' + post.title.slice(0, 40)).then(function () { S.drafts = ds; });
+      }
+      var ps = S.posts.filter(function (x) { return x.id !== post.id; }); ps.unshift(post);
+      return writeFile('posts.json', ps, (wasNew ? 'منشور جديد: ' : 'تعديل منشور: ') + post.title.slice(0, 40)).then(function () {
+        S.posts = ps;
+        if (!wasNew) return null;
+        var ds2 = S.drafts.filter(function (x) { return x.id !== post.id; });
+        if (ds2.length !== S.drafts.length) return writeFile('drafts.json', ds2, 'شيل المسودة بعد النشر').then(function () { S.drafts = ds2; });
+      });
     }).then(function () {
-      say('p-msg', 'اتنشر. الموقع هيتحدّث خلال دقيقة.');
-      $('f-post').reset(); imgs = []; $('p-prev').innerHTML = '';
-      loadPosts();
-    }).catch(function (e) {
-      say('p-msg', 'فشل النشر: ' + e.message, true);
-    }).then(function () { $('p-go').disabled = false; });
+      say('p-msg', draft ? 'اتحفظت كمسودة.' : 'اتنشر. الموقع هيتحدّث خلال دقيقة.');
+      resetEditor(); renderHome(); renderPosts(); renderDeleted();
+    }).catch(function (e) { say('p-msg', 'فشل: ' + e.message, true); })
+      .then(function () { $('b-publish').disabled = false; $('b-draft').disabled = false; });
+  }
+  $('b-publish').addEventListener('click', function () { publish(false); });
+  $('b-draft').addEventListener('click', function () { publish(true); });
+
+  /* ---------- قائمة المنشورات ---------- */
+  function renderPosts() {
+    var q = ($('q') && $('q').value || '').trim();
+    var box = $('posts'); box.innerHTML = '';
+    var list = S.posts.filter(function (p) { return !q || ((p.title || '') + ' ' + (p.text || '')).indexOf(q) >= 0; });
+    if (!list.length) { box.textContent = q ? 'مفيش نتايج للبحث.' : 'مفيش منشورات.'; return; }
+    list.forEach(function (p) { box.appendChild(postRow(p)); });
+  }
+  if ($('q')) $('q').addEventListener('input', renderPosts);
+
+  function delPost(id) {
+    if (!confirm('متأكد تحذف المنشور ده؟')) return;
+    var p = S.posts.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    setStatus('جاري الحذف…');
+    var ps = S.posts.filter(function (x) { return x.id !== id; });
+    var dl = S.deleted.slice(); dl.unshift(p);
+    var chain = writeFile('posts.json', ps, 'حذف منشور: ' + id);
+    if (p.origin === 'facebook') {
+      chain = chain.then(function () {
+        S.settings.deleted_ids = (S.settings.deleted_ids || []).concat([id]);
+        return writeFile('settings.json', S.settings, 'تسجيل حذف: ' + id);
+      });
+    }
+    chain.then(function () { return writeFile('deleted.json', dl, 'أرشيف المحذوف'); })
+      .then(function () { S.posts = ps; S.deleted = dl; setStatus('اتحذف'); renderHome(); renderPosts(); renderDeleted(); })
+      .catch(function (e) { setStatus('فشل الحذف'); say('pl-msg', 'فشل الحذف: ' + e.message, true); });
+  }
+
+  $('b-bulkdel').addEventListener('click', function () {
+    var ids = [].slice.call(document.querySelectorAll('#posts .sel:checked')).map(function (c) { return c.dataset.id; });
+    if (!ids.length) { say('pl-msg', 'اختار منشور واحد على الأقل.', true); return; }
+    if (!confirm('حذف ' + ids.length + ' منشور؟')) return;
+    var ps = S.posts.filter(function (p) { return ids.indexOf(p.id) < 0; });
+    var dl = S.deleted.slice();
+    S.posts.forEach(function (p) { if (ids.indexOf(p.id) >= 0) dl.unshift(p); });
+    var fb = ids.filter(function (id) { var p = S.posts.filter(function (x) { return x.id === id; })[0]; return p && p.origin === 'facebook'; });
+    say('pl-msg', 'جاري الحذف…');
+    writeFile('posts.json', ps, 'حذف ' + ids.length + ' منشور').then(function () {
+      if (fb.length) { S.settings.deleted_ids = (S.settings.deleted_ids || []).concat(fb); return writeFile('settings.json', S.settings, 'تسجيل حذف جماعي'); }
+    }).then(function () { return writeFile('deleted.json', dl, 'أرشيف المحذوف'); })
+      .then(function () { S.posts = ps; S.deleted = dl; say('pl-msg', 'اتحذفوا.'); renderHome(); renderPosts(); renderDeleted(); })
+      .catch(function (e) { say('pl-msg', 'فشل: ' + e.message, true); });
   });
 
-  /* ---------------- المزامنة ---------------- */
-  function loadSettings() {
-    getFile(REPO, 'data/settings.json').then(function (f) {
-      settingsSha = f.sha;
-      settingsCache = JSON.parse(f.text);
-      $('sync-on').checked = settingsCache.sync_enabled !== false;
-      var last = settingsCache.last_sync ? new Date(settingsCache.last_sync).toLocaleString('ar-EG') : 'لسه ما اشتغلتش';
-      $('sync-info').textContent = 'آخر مزامنة: ' + last + ' · آخر منشور اتزامن: ' + (settingsCache.last_post || '—');
-    }).catch(function () { $('sync-info').textContent = 'مش قادر أقرأ إعدادات المزامنة.'; });
+  function duplicate(id) {
+    var p = S.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+    editingId = null; imgs = (p.images || []).slice();
+    $('ed-title').textContent = 'منشور جديد (نسخة)';
+    $('p-title').value = (p.title || '') + ' — نسخة';
+    $('p-text').value = p.text || ''; $('p-video').value = p.video_url || ''; $('p-cat').value = p.cat || 'أخبار';
+    $('p-pin').checked = false; $('p-prev').innerHTML = '';
+    imgs.forEach(function (s) { var i = document.createElement('img'); i.src = s; $('p-prev').appendChild(i); });
+    goTab('new');
+  }
+
+  $('b-backup').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), posts: S.posts, drafts: S.drafts, deleted: S.deleted, settings: S.settings, config: S.config }, null, 1)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tarek-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    say('pl-msg', 'اتنزلت نسخة احتياطية على جهازك.');
+  });
+
+  function renderDeleted() {
+    var box = $('deleted'); box.innerHTML = '';
+    $('del-count').textContent = S.deleted.length ? '(' + S.deleted.length + ')' : '';
+    if (!S.deleted.length) { box.textContent = 'مفيش حاجة محذوفة.'; return; }
+    S.deleted.slice(0, 80).forEach(function (p) {
+      var row = document.createElement('div'); row.className = 'arow';
+      var t = document.createElement('div'); t.className = 't';
+      var b = document.createElement('b'); b.textContent = (p.title || p.text || '').slice(0, 60);
+      var s = document.createElement('span'); s.textContent = arDate(p.date) + ' · ' + (p.cat || '');
+      t.appendChild(b); t.appendChild(s);
+      var r = document.createElement('button'); r.type = 'button'; r.textContent = 'استرجاع';
+      r.addEventListener('click', function () { restore(p.id); });
+      row.appendChild(t); row.appendChild(r); box.appendChild(row);
+    });
+  }
+  function restore(id) {
+    var p = S.deleted.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+    var ps = S.posts.slice(); ps.unshift(p);
+    var dl = S.deleted.filter(function (x) { return x.id !== id; });
+    S.settings.deleted_ids = (S.settings.deleted_ids || []).filter(function (x) { return x !== id; });
+    setStatus('جاري الاسترجاع…');
+    writeFile('posts.json', ps, 'استرجاع منشور: ' + id)
+      .then(function () { return writeFile('deleted.json', dl, 'شيل من المحذوف'); })
+      .then(function () { return writeFile('settings.json', S.settings, 'شيل من قائمة الحذف'); })
+      .then(function () { S.posts = ps; S.deleted = dl; setStatus('رجع'); renderHome(); renderPosts(); renderDeleted(); })
+      .catch(function (e) { say('pl-msg', 'فشل الاسترجاع: ' + e.message, true); });
+  }
+
+  /* ---------- المزامنة ---------- */
+  function renderSync() {
+    $('sync-on').checked = S.settings.sync_enabled !== false;
+    var last = S.log[0];
+    $('sync-info').textContent = last ? ('آخر محاولة: ' + when(last.at) + ' — ' + (last.result || '') + (last.new_posts ? (' · ' + last.new_posts + ' منشور جديد') : '')) : 'لسه ما اشتغلتش.';
+    var box = $('sync-log'); box.innerHTML = '';
+    if (!S.log.length) { box.textContent = 'مفيش سجل لسه.'; return; }
+    S.log.slice(0, 20).forEach(function (r) {
+      var d = document.createElement('div');
+      d.textContent = when(r.at) + ' — ' + (r.result || '') + (r.new_posts ? (' · ' + r.new_posts + ' جديد') : '') + (r.note ? (' · ' + r.note) : '');
+      box.appendChild(d);
+    });
   }
   $('sync-on').addEventListener('change', function () {
     var on = $('sync-on').checked;
-    var st = settingsCache || {};
-    st.sync_enabled = on;
-    st.updated_at = new Date().toISOString();
+    S.settings.sync_enabled = on;
+    S.settings.updated_at = new Date().toISOString();
     say('s-msg', 'جاري الحفظ…');
-    putFile(REPO, 'data/settings.json', toB64(JSON.stringify(st, null, 1)), settingsSha, (on ? 'تشغيل' : 'إيقاف') + ' المزامنة')
-      .then(function () { settingsCache = st; say('s-msg', on ? 'المزامنة شغالة.' : 'المزامنة اتوقفت. مش هيظهر أي منشور جديد من فيسبوك.'); })
+    writeFile('settings.json', S.settings, (on ? 'تشغيل' : 'إيقاف') + ' المزامنة')
+      .then(function () { say('s-msg', on ? 'المزامنة شغالة.' : 'المزامنة اتوقفت.'); renderHome(); })
       .catch(function (e) { say('s-msg', 'فشل الحفظ: ' + e.message, true); $('sync-on').checked = !on; });
   });
 
-  /* ---------------- الرسائل ---------------- */
-  function loadTips() {
-    getFile(TIPS_REPO, 'tips.json').then(function (f) {
-      var tips = JSON.parse(f.text || '[]');
-      renderTips(tips, f.sha);
-    }).catch(function () { $('tips').textContent = 'لسه مفيش رسائل.'; });
+  /* ---------- الإعدادات ---------- */
+  function renderSettings() {
+    $('st-name').value = S.config.site_name || 'طارق الجندي';
+    $('st-desc').value = S.config.site_desc || 'كل ما ينشره طارق الجندي على فيسبوك: أخبار برطباط ومغاغة والمنيا.';
+    $('st-fb').value = S.config.fb_url || 'https://www.facebook.com/tarek.elgendy.940';
+    $('st-mode').value = S.config.new_posts_mode || 'live';
   }
-  function renderTips(tips, sha) {
-    var box = $('tips'); box.innerHTML = '';
-    var unread = tips.filter(function (t) { return t.unread; }).length;
-    $('tips-count').textContent = tips.length ? '(' + tips.length + (unread ? ' · ' + unread + ' جديد' : '') + ')' : '';
-    if (!tips.length) { box.textContent = 'لسه مفيش رسائل.'; return; }
-    tips.slice(0, 50).forEach(function (t) {
-      var row = document.createElement('div'); row.className = 'arow';
-      var d = document.createElement('div'); d.className = 't';
-      d.innerHTML = '<b>' + (t.name || 'زائر') + '</b>' + (t.unread ? '<span class="badge-unread">جديد</span>' : '') +
-        ' <span class="mini">' + (t.date || '') + '</span><br>' + String(t.text || '').replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; });
-      if (t.phone) d.innerHTML += '<br><span class="mini" dir="ltr">' + String(t.phone).replace(/[<>&]/g, '') + '</span>';
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'del'; b.textContent = 'حذف';
-      b.addEventListener('click', function () {
-        if (!confirm('حذف الرسالة؟')) return;
-        var rest = tips.filter(function (x) { return x.id !== t.id; });
-        putFile(TIPS_REPO, 'tips.json', toB64(JSON.stringify(rest, null, 1)), sha, 'حذف رسالة').then(function () { loadTips(); })
-          .catch(function (e) { alert('فشل الحذف: ' + e.message); });
-      });
-      row.append(d, b); box.appendChild(row);
-    });
-    // علّم الكل كمقروء بعد العرض
-    if (unread) {
-      var marked = tips.map(function (t) { t.unread = false; return t; });
-      putFile(TIPS_REPO, 'tips.json', toB64(JSON.stringify(marked, null, 1)), sha, 'تعليم الرسائل كمقروءة').catch(function () {});
-    }
-  }
+  $('b-savecfg').addEventListener('click', function () {
+    S.config.site_name = $('st-name').value.trim();
+    S.config.site_desc = $('st-desc').value.trim();
+    S.config.fb_url = $('st-fb').value.trim();
+    S.config.new_posts_mode = $('st-mode').value;
+    say('st-msg', 'جاري الحفظ…');
+    writeFile('config.json', S.config, 'إعدادات الموقع')
+      .then(function () { say('st-msg', 'اتحفظت. هتظهر بعد إعادة بناء الموقع في المزامنة الجاية.'); })
+      .catch(function (e) { say('st-msg', 'فشل: ' + e.message, true); });
+  });
+
+  /* ---------- استيراد لينك ---------- */
+  $('b-import').addEventListener('click', function () {
+    var u = $('imp-url').value.trim();
+    if (!u || u.indexOf('facebook.com') < 0) { say('imp-msg', 'حط لينك فيسبوك صحيح.', true); return; }
+    var req = S.requests.slice();
+    req.push({ type: 'import', url: u, at: new Date().toISOString(), by: EMAIL });
+    writeFile('requests.json', req, 'طلب استيراد منشور').then(function () {
+      S.requests = req; $('imp-url').value = '';
+      say('imp-msg', 'اتسجل. المزامنة الجاية هتحاول تجيب المنشور من اللينك.');
+    }).catch(function (e) { say('imp-msg', 'فشل: ' + e.message, true); });
+  });
+
+  resetEditor();
 })();

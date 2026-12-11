@@ -1,7 +1,7 @@
 /* خدمة العمل دون اتصال — موقع طارق الجندي */
 const CACHE = 'tg-v1';
 const SHELL = ["index.html", "news.html", "archive.html", "search.html", "about.html", "contact.html", "style.css", "app.js", "manifest.webmanifest", "img/logo.jpg", "img/icon-192.png", "fonts/Amiri-Regular.ttf", "fonts/Amiri-Bold.ttf", "data/search.json"];
-const IMGS = ["img/b0ba74bf237e-1.jpg", "img/13ad36aef871-1.jpg", "img/1afaff41e762-1.jpg", "img/ef257d7efbcf-1.jpg", "img/48a0c48a213a-1.jpg", "img/7acce93df264-1.jpg", "img/e3bbb0b09539-1.jpg", "img/b5e27ab32782-1.jpg"];
+const IMGS = ["img/6a7e1ea93975-1.jpg", "img/3135fdff6e45-1.jpg", "img/69886d3db219-1.jpg", "img/62a910362619-1.jpg", "img/58ed96465731-1.jpg", "img/58ed96465731-1.jpg"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
 });
