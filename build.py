@@ -364,7 +364,12 @@ def build_post(p, posts, st):
     <ul>{rel_html}</ul>
   </div>
 """
-    return head(p["title"] + " | " + NAME, desc, prefix, url,
+    _pt = shorten(p["title"], 60)
+    _same = sorted([x for x in posts if shorten(x["title"], 60) == _pt], key=lambda x: (x["date"], x["id"]))
+    if len(_same) > 1:
+        _i = _same.index(p)
+        _pt = "%s · %s%s" % (_pt, ar_date(p["date"], with_day=False), (" (%s)" % ar(_i + 1)) if _i else "")
+    return head(_pt + " | " + NAME, desc, prefix, url,
                 og_image=p["images"][0] if p["images"] else "img/logo.jpg", jsonld=[jsonld, breadcrumb], kind="article", extra=og_extra) \
         + header(prefix) + body + footer(prefix, posts[0]["date"])
 
