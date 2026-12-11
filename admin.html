@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة التحكم | طارق الجندي</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3ecdc">
+<link rel="icon" href="img/logo.jpg" sizes="any">
+<link rel="stylesheet" href="style.css">
+<style>
+.login{max-width:460px;margin:40px auto;border:1px solid var(--rule2);padding:22px;background:var(--card)}
+.login h1{font-size:30px;margin-bottom:6px}
+.login p{font-size:15px;color:var(--muted);margin-bottom:14px}
+#app[hidden],#login[hidden]{display:none}
+.panel .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mini{font-size:13px;color:var(--muted)}
+.tag-sel{display:flex;gap:6px;flex-wrap:wrap}
+.tag-sel button{font-family:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;cursor:pointer}
+.tag-sel button.on{background:var(--red);color:#fff;border-color:var(--red)}
+@media(max-width:640px){.panel .row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="page-head"><h1>لوحة التحكم</h1><a class="more" href="index.html">← رجوع للموقع</a></div>
+
+  <div id="login" class="login">
+    <h1>دخول الإدارة</h1>
+    <p>اكتب الإيميل ومفتاح النشر اللي وصلك. المفتاح بيتخزن على جهازك بس.</p>
+    <form class="form" id="f-login" style="padding:0">
+      <label>الإيميل<input id="l-email" type="email" dir="ltr" autocomplete="username" value="mohamedhanymo082@gmail.com"></label>
+      <label>مفتاح النشر<input id="l-key" type="password" dir="ltr" autocomplete="current-password" placeholder="github_pat_…" required></label>
+      <div><button class="btn" type="submit">دخول</button></div>
+      <p class="msg" id="l-msg" role="status"></p>
+    </form>
+  </div>
+
+  <div id="app" class="admin" hidden>
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><b id="who"></b> <span class="mini" id="status">جاهز</span></div>
+      <button class="btn ghost" type="button" id="logout">خروج</button>
+    </div>
+
+    <div class="panel">
+      <h2>نشر منشور جديد</h2>
+      <form class="form" id="f-post" style="padding:0">
+        <div class="row2">
+          <label>القسم
+            <select id="p-cat">
+              <option>أخبار</option><option>تعليم</option><option>رياضة</option><option>مناسبات</option><option>ثقافة</option><option>دين</option><option>فيديو</option>
+            </select>
+          </label>
+          <label>العنوان (سطر واحد)<input id="p-title" maxlength="120" required></label>
+        </div>
+        <label>نص المنشور<textarea id="p-text" maxlength="8000" required></textarea></label>
+        <label>صور (حتى ٣ صور — بتتصغّر تلقائيًا)<input id="p-img" type="file" accept="image/*" multiple></label>
+        <div id="p-prev" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        <label>رابط فيديو فيسبوك (اختياري)<input id="p-video" dir="ltr" placeholder="https://www.facebook.com/..."></label>
+        <div><button class="btn" type="submit" id="p-go">نشر على الموقع</button></div>
+        <p class="msg" id="p-msg" role="status"></p>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>مزامنة فيسبوك</h2>
+      <label class="switch"><input type="checkbox" id="sync-on"> تشغيل المزامنة التلقائية (كل ٣٠ دقيقة)</label>
+      <p class="mini" id="sync-info">…</p>
+      <p class="msg" id="s-msg" role="status"></p>
+    </div>
+
+    <div class="panel">
+      <h2>الرسائل الواردة <span class="mini" id="tips-count"></span></h2>
+      <div id="tips" class="mini">…</div>
+    </div>
+
+    <div class="panel">
+      <h2>المنشورات على الموقع <span class="mini" id="posts-count"></span></h2>
+      <div id="posts" class="mini">…</div>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="fine" style="border:0;margin:0"><span>© طارق الجندي</span><span>لوحة التحكم</span></div>
+</footer>
+<script src="admin.js"></script>
+</body>
+</html>

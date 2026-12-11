@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أرسل خبرًا | طارق الجندي</title>
+<meta name="description" content="أرسل خبرًا أو تصحيحًا لإدارة موقع طارق الجندي.">
+<link rel="canonical" href="https://bartabatnews.github.io/tarek-elgendy/contact.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="طارق الجندي">
+<meta property="og:title" content="أرسل خبرًا | طارق الجندي">
+<meta property="og:description" content="أرسل خبرًا أو تصحيحًا لإدارة موقع طارق الجندي.">
+<meta property="og:url" content="https://bartabatnews.github.io/tarek-elgendy/contact.html">
+<meta property="og:image" content="https://bartabatnews.github.io/tarek-elgendy/img/logo.jpg">
+<meta property="og:locale" content="ar_EG">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3ecdc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12100d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="img/logo.jpg" sizes="any">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="طارق الجندي" href="feed.xml">
+<link rel="preload" href="fonts/Amiri-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body>
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+<div class="wrap">
+  <div class="top">
+    <div>الجمعة ١١ ديسمبر ٢٠٢٦ &nbsp;·&nbsp; <b>العدد ٣٤٥</b></div>
+    <div class="tools">
+      <button class="tbtn" id="theme-btn" type="button" aria-pressed="false">🌙 الوضع الداكن</button>
+      <button class="tbtn" id="install-btn" type="button" hidden>📱 ثبّت التطبيق</button>
+      <a class="tbtn" href="search.html">🔍 بحث</a>
+    </div>
+  </div>
+  <div class="dbl"></div>
+  <div class="mast">
+    <div class="box">تصدر من <span>برطباط</span> مركز مغاغة · المنيا</div>
+    <div class="title">
+      <a href="index.html"><h1>طارق الجندي</h1></a>
+      <p>جريدة القرية · <em>كل ما ينشره على فيسبوك يصل هنا بعد نصف ساعة</em></p>
+    </div>
+    <div class="box">العدد مجاني <span>أونلاين</span> تحديث كل ٣٠ دقيقة</div>
+  </div>
+</div>
+<nav class="main" aria-label="أقسام الموقع">
+  <div class="in"><a href="index.html">الرئيسية</a><a href="news.html">الأخبار</a><a href="archive.html">أرشيف</a><a href="search.html">بحث</a><a href="about.html">عن الموقع</a><a href="contact.html" class="on">تواصل</a><span style="width:1px;background:var(--rule);margin:4px 6px"></span><a href="section/news.html">أخبار</a><a href="section/education.html">تعليم</a><a href="section/sport.html">رياضة</a><a href="section/occasions.html">مناسبات</a><a href="section/culture.html">ثقافة</a><a href="section/religion.html">دين</a><a href="section/video.html">فيديو</a></div>
+</nav>
+<main id="main" class="wrap">
+  <div class="page-head"><h1>أرسل خبرًا أو تصحيحًا</h1><p>رسالتك توصل لإدارة الموقع</p></div>
+  <div class="prose" style="padding-top:8px">
+    <p>لو عندك خبر من القرية، أو صورة، أو تصحيح لخبر منشور، اكتبه هنا. اكتب رقم تليفونك لو تحب نتواصل معاك.</p>
+  </div>
+  <form class="form" id="tip-form" method="POST" action="https://formsubmit.co/ajax/mohamedhanymo082@gmail.com">
+    <input type="hidden" name="_subject" value="خبر جديد من موقع طارق الجندي">
+    <input type="hidden" name="_template" value="table">
+    <input type="text" name="_honey" style="display:none">
+    <div class="row">
+      <label>اسمك (اختياري)<input name="الاسم" maxlength="80" autocomplete="name"></label>
+      <label>تليفونك (اختياري)<input name="التليفون" maxlength="20" inputmode="tel" autocomplete="tel"></label>
+    </div>
+    <label>الخبر أو التصحيح<textarea name="الرسالة" required maxlength="4000" placeholder="اكتب التفاصيل: إيه اللي حصل، فين، وامتى…"></textarea></label>
+    <div><button class="btn" type="submit">إرسال</button></div>
+    <p class="msg" id="tip-msg" role="status"></p>
+    <p class="hint">أو ابعتلنا على واتساب: <a href="https://wa.me/201113316608?text=%D8%AE%D8%A8%D8%B1%20%D9%85%D9%86%20%D9%85%D9%88%D9%82%D8%B9%20%D8%B7%D8%A7%D8%B1%D9%82%20%D8%A7%D9%84%D8%AC%D9%86%D8%AF%D9%8A" target="_blank" rel="noopener">اضغط هنا</a></p>
+  </form>
+  <script>
+  document.getElementById('tip-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var f=e.target, m=document.getElementById('tip-msg');
+    m.className='msg';m.textContent='جاري الإرسال…';
+    fetch(f.action,{method:'POST',body:new FormData(f),headers:{'Accept':'application/json'}})
+      .then(function(r){return r.json()})
+      .then(function(d){ if(d.success==='true'||d.success===true){f.reset();m.className='msg ok';m.textContent='وصلت رسالتك. شكرًا!';} else {throw new Error('x')} })
+      .catch(function(){m.className='msg bad';m.textContent='معلش، الرسالة ما اتبعتتش. جرب تاني أو ابعت على واتساب.';});
+  });
+  </script>
+</main>
+<footer>
+  <div class="in">
+    <div>
+      <h4>طارق الجندي</h4>
+      <p>جريدة إلكترونية تصدر من قرية برطباط، مركز مغاغة، محافظة المنيا. تنشر كل ما ينشره صاحب الصفحة على فيسبوك، ويُحدَّث الموقع تلقائيًا بعد نصف ساعة من كل منشور.</p>
+    </div>
+    <div>
+      <h4>أقسام</h4>
+      <p>أخبار · تعليم · رياضة · مناسبات · ثقافة · دين · فيديو</p>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <p><a href="about.html">عن الموقع</a> · <a href="contact.html">أرسل خبرًا</a> · <a href="archive.html">الأرشيف</a> · <a href="search.html">بحث</a> · <a href="https://www.facebook.com/tarek.elgendy.940" rel="noopener" target="_blank">الصفحة على فيسبوك</a></p>
+    </div>
+  </div>
+  <div class="fine"><span>© ٢٠٢٦ طارق الجندي · برطباط، مغاغة، المنيا</span><span>آخر تحديث الخميس ١٠ ديسمبر ٢٠٢٦ · ١٢:٠٥ م</span></div>
+</footer>
+<script src="app.js" defer></script>
+</body>
+</html>

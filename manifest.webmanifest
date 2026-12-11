@@ -1,0 +1,36 @@
+{
+ "name": "طارق الجندي — جريدة القرية",
+ "short_name": "طارق الجندي",
+ "description": "كل ما ينشره طارق الجندي على فيسبوك: أخبار برطباط ومغاغة والمنيا، تعليم، رياضة، مناسبات، ثقافة وفيديو.",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f3ecdc",
+ "theme_color": "#8c1c13",
+ "icons": [
+  {
+   "src": "img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "الأخبار",
+   "url": "./news.html"
+  },
+  {
+   "name": "بحث",
+   "url": "./search.html"
+  }
+ ]
+}
