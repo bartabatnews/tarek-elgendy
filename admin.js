@@ -438,5 +438,73 @@
     }).catch(function (e) { say('imp-msg', 'فشل: ' + e.message, true); });
   });
 
+
+  /* ---------- مساعد الكتابة ---------- */
+  var AI_API = 'https://text.pollinations.ai/openai';
+  var AI_WORKER = 'https://bartabat-ai.mohamedhanymo082.workers.dev/';
+  function aiCall(messages) {
+    function viaWorker() {
+      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 40000);
+      return fetch(AI_WORKER, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: messages }) })
+        .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('w' + r.status); return r.json(); })
+        .then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t) throw new Error('empty'); return t; });
+    }
+    function viaPoll() {
+      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 45000);
+      return fetch(AI_API, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'openai-fast', messages: messages }) })
+        .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('p' + r.status); return r.json(); })
+        .then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t) throw new Error('empty'); return t; });
+    }
+    return viaWorker().catch(viaPoll);
+  }
+  function aiBusy(on) {
+    ['b-ai-write', 'b-ai-title', 'b-ai-clean'].forEach(function (id) { var b = $(id); if (b) b.disabled = on; });
+  }
+  function cleanJson(t) {
+    var s = (t || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+    var i = s.indexOf('{'), k = s.lastIndexOf('}');
+    if (i >= 0 && k > i) s = s.slice(i, k + 1);
+    return s;
+  }
+  function siteCtx() {
+    var lines = S.posts.slice(0, 25).map(function (p) { return '- [' + (p.cat || '') + '] ' + String(p.date || '').slice(0, 10) + ' | ' + (p.title || ''); });
+    return 'منشورات الموقع الحالية (للسياق، متكررهاش):\n' + lines.join('\n');
+  }
+  $('b-ai-write').addEventListener('click', function () {
+    var req = $('ai-req').value.trim();
+    if (!req) { say('ai-msg', 'اكتب طلبك الأول.', true); return; }
+    aiBusy(true); say('ai-msg', 'بيكتب…');
+    var sys = 'أنت مساعد تحرير لموقع إخباري مصري ريفي (قرية برطباط، مركز مغاغة، المنيا). بتكتب بالعربي الفصيح البسيط أو المصري الخفيف، من غير مبالغات ولا كلام إنشائي.\n' +
+      'المطلوب: ترجع JSON بس بالشكل ده: {"title": "عنوان قصير واضح", "text": "نص المنشور في فقرات", "cat": "أخبار|تعليم|رياضة|مناسبات|ثقافة|دين|فيديو"}.\n' +
+      'ممنوع تألّف أسماء أو أرقام أو تواريخ مش موجودة في الطلب. لو الطلب ناقص معلومة مهمة، اكتبها في النص كسؤال للإدارة بين قوسين.\n\n' + siteCtx();
+    aiCall([{ role: 'system', content: sys }, { role: 'user', content: req }]).then(function (out) {
+      var d = null;
+      try { d = JSON.parse(cleanJson(out)); } catch (e) {}
+      if (!d || !d.text) { say('ai-msg', 'المساعد رد بشكل مش مفهوم. جرب تاني.', true); aiBusy(false); return; }
+      $('p-title').value = d.title || '';
+      $('p-text').value = d.text || '';
+      if (d.cat) $('p-cat').value = d.cat;
+      say('ai-msg', 'جاهز في المحرر تحت — راجعه وبعدين اضغط نشر أو حفظ كمسودة.');
+      $('p-preview').hidden = true;
+      aiBusy(false);
+    }).catch(function (e) { say('ai-msg', 'المساعد مشغول دلوقتي. جرب تاني بعد شوية.', true); aiBusy(false); });
+  });
+  $('b-ai-title').addEventListener('click', function () {
+    var t = $('p-text').value.trim();
+    if (!t) { say('ai-msg', 'اكتب النص الأول.', true); return; }
+    aiBusy(true); say('ai-msg', 'بيقترح عنوان…');
+    aiCall([{ role: 'system', content: 'اقترح عنوان عربي قصير وواضح (٦-١٢ كلمة) للمنشور ده، وارجع العنوان بس من غير أي كلام تاني.' }, { role: 'user', content: t.slice(0, 1500) }])
+      .then(function (out) { $('p-title').value = (out || '').replace(/^["«]|["»]$/g, '').trim().slice(0, 140); say('ai-msg', 'العنوان اتحط.'); aiBusy(false); })
+      .catch(function () { say('ai-msg', 'المساعد مشغول دلوقتي.', true); aiBusy(false); });
+  });
+  $('b-ai-clean').addEventListener('click', function () {
+    var t = $('p-text').value.trim();
+    if (!t) { say('ai-msg', 'اكتب النص الأول.', true); return; }
+    aiBusy(true); say('ai-msg', 'بينضّف النص…');
+    aiCall([{ role: 'system', content: 'نظّف النص العربي ده: صحّح الإملاء والهمزات وعلامات الترقيم، وخليه فقرات قصيرة واضحة، من غير ما تغيّر المعنى أو تزوّد معلومات. ارجع النص بس.' }, { role: 'user', content: t.slice(0, 4000) }])
+      .then(function (out) { if (out) { $('p-text').value = out.trim(); say('ai-msg', 'النص اتنضّف.'); } else say('ai-msg', 'مفيش رد.', true); aiBusy(false); })
+      .catch(function () { say('ai-msg', 'المساعد مشغول دلوقتي.', true); aiBusy(false); });
+  });
+
   resetEditor();
 })();

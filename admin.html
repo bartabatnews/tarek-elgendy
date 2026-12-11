@@ -115,6 +115,17 @@ body{background:var(--paper)}
 
     <section id="tab-new" class="dash" style="margin-top:14px" hidden>
       <div class="card">
+        <h2>مساعد الكتابة</h2>
+        <p class="mini">اكتب اللي عايزه بكلامك العادي، وهو يحضّر المسودة في المحرر اللي تحت. راجعها قبل النشر.</p>
+        <label class="field">طلبك<textarea id="ai-req" maxlength="2000" placeholder="مثال: اكتب خبر عن حملة تطعيم في الوحدة الصحية يوم السبت الساعة ٩ الصبح"></textarea></label>
+        <div class="btnrow">
+          <button class="btn" type="button" id="b-ai-write">اكتبلي منشور</button>
+          <button class="btn ghost" type="button" id="b-ai-title">اقترح عنوان</button>
+          <button class="btn ghost" type="button" id="b-ai-clean">نظّف النص</button>
+        </div>
+        <p class="msg" id="ai-msg" role="status"></p>
+      </div>
+      <div class="card">
         <h2 id="ed-title">منشور جديد</h2>
         <label class="field">القسم
           <select id="p-cat"><option>أخبار</option><option>تعليم</option><option>رياضة</option><option>مناسبات</option><option>ثقافة</option><option>دين</option><option>فيديو</option></select>
