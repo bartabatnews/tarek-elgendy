@@ -1,1 +1,7 @@
-{"sync_enabled": true, "deleted_ids": [], "last_sync": null, "last_post": null, "updated_at": "2026-12-11T00:51:51.000Z"}
+{
+ "sync_enabled": true,
+ "deleted_ids": [],
+ "last_sync": "2026-12-11T03:12:03",
+ "last_post": "686ab4411732",
+ "updated_at": "2026-12-11T00:51:51.000Z"
+}
