@@ -452,13 +452,20 @@
         .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('w' + r.status); return r.json(); })
         .then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t || isGuard(t)) throw new Error('guard'); return t; });
     }
-    function viaPoll() {
+    function viaPoll(n) {
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 45000);
       return fetch(AI_API, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'openai-fast', messages: messages }) })
-        .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('p' + r.status); return r.json(); })
-        .then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t) throw new Error('empty'); return t; });
+        .then(function (r) {
+          clearTimeout(tm);
+          if (r.ok) return r.json().then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t) throw new Error('empty'); return t; });
+          return r.text().then(function (txt) {
+            var m = /Retry after (\d+)s/.exec(txt || ''), sec = m ? parseInt(m[1], 10) + 2 : 0;
+            if (n < 1 && sec && sec <= 50) return new Promise(function (res) { setTimeout(res, sec * 1000); }).then(function () { return viaPoll(n + 1); });
+            throw new Error('p' + r.status);
+          });
+        });
     }
-    return viaWorker().catch(viaPoll);
+    return viaWorker().catch(function () { return viaPoll(0); });
   }
   function aiBusy(on) {
     ['b-ai-write', 'b-ai-title', 'b-ai-clean'].forEach(function (id) { var b = $(id); if (b) b.disabled = on; });
