@@ -442,12 +442,15 @@
   /* ---------- مساعد الكتابة ---------- */
   var AI_API = 'https://text.pollinations.ai/openai';
   var AI_WORKER = 'https://bartabat-ai.mohamedhanymo082.workers.dev/';
+  function isGuard(t) { return /ملف المعلومات/.test(t || '') && /مش هقدر أرد/.test(t || ''); }
   function aiCall(messages) {
+    var MK = 'معلومات الموقع:\nKB-SITE:tarek-elgendy\n';
+    messages = messages.map(function (m, i) { return (i === 0 && m.role === 'system' && String(m.content).indexOf('KB-SITE:') < 0) ? { role: 'system', content: MK + m.content } : m; });
     function viaWorker() {
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 40000);
       return fetch(AI_WORKER, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: messages }) })
         .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('w' + r.status); return r.json(); })
-        .then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t) throw new Error('empty'); return t; });
+        .then(function (j) { var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (!t || isGuard(t)) throw new Error('guard'); return t; });
     }
     function viaPoll() {
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 45000);

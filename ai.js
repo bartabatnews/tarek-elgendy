@@ -90,7 +90,7 @@
     loadKb().then(function () {
     var sys = "أنت مساعد موقع «طارق الجندي»، موقع إخباري بيجمع كل اللي ينشره طارق الجندي على فيسبوك عن قرية برطباط ومركز مغاغة ومحافظة المنيا. رد بالعربية المصرية البسيطة، مختصر وواضح.\n" +
       "المنشورات اللي تحت هي مصدرك الوحيد عن القرية والأخبار. لو فيها منشور فيه كلمة من كلمات السؤال، لازم تجاوب منه وتذكر التاريخ. ممنوع تقول «مفيش منشورات» وفيه منشور مطابق. ممنوع تألّف أسماء أو أرقام أو مواعيد. لو فعلًا مفيش أي منشور قريب من السؤال، قول إنها مش على الموقع واقترح صفحة تواصل.\n" +
-      "لو السؤال عام (مش عن القرية ولا المنشورات)، جاوب من معرفتك باختصار ونبّه إنك ممكن تغلط في المعلومات الحديثة. في الأسئلة الطبية أو القانونية انصح بسؤال مختص. متدّعيش إنك إنسان.\n\nمنشورات الموقع:\n" + (kb ? pick(q) : "(لسه بيتحمّل)");
+      "لو السؤال عام (مش عن القرية ولا المنشورات)، جاوب من معرفتك باختصار ونبّه إنك ممكن تغلط في المعلومات الحديثة. في الأسئلة الطبية أو القانونية انصح بسؤال مختص. متدّعيش إنك إنسان.\n\nمعلومات الموقع:\nKB-SITE:tarek-elgendy\nمنشورات الموقع:\n" + (kb ? pick(q) : "(لسه بيتحمّل)");
     hist.push({ role: "user", content: q }); hist = hist.slice(-8);
     var arr = [{ role: "system", content: sys }].concat(hist);
     function local() {
@@ -101,6 +101,7 @@
     function done() { busy = false; msgs.scrollTop = msgs.scrollHeight; }
     function fail() { hist.pop(); var l = local(); wait.textContent = l || "معلش، المساعد مشغول دلوقتي. جرب تاني بعد دقيقة أو ابعت تصحيح من صفحة تواصل."; done(); }
     function clean(t) { return (t || "").replace(/\u3010[^\u3011]*\u3011/g, "").trim(); }
+    function isGuard(t) { return /ملف المعلومات/.test(t || "") && /مش هقدر أرد/.test(t || ""); }
     function show(a) { wait.textContent = a; hist.push({ role: "assistant", content: a }); done(); }
     function poll(n) {
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 45000);
@@ -125,7 +126,7 @@
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 40000);
       fetch(GROQ, { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: arr }) })
         .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (j) { var a = clean(j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content); if (!a) throw new Error("empty"); show(a); })
+        .then(function (j) { var a = clean(j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content); if (!a || isGuard(a)) throw new Error("guard"); show(a); })
         .catch(function () { clearTimeout(tm); poll(0); });
     }
     groq();
