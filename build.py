@@ -544,8 +544,16 @@ def build_sw(posts):
     shell = ["index.html", "news.html", "archive.html", "search.html", "about.html", "contact.html",
              "style.css", "app.js", "manifest.webmanifest", "img/logo.jpg", "img/icon-192.png",
              "fonts/Amiri-Regular.ttf", "fonts/Amiri-Bold.ttf", "data/search.json"]
+    import hashlib as _hl
+    _h = _hl.sha1()
+    for _f in shell + ["ai.js", "admin.js", "admin.html"]:
+        try:
+            _h.update(open(os.path.join(ROOT, _f), "rb").read())
+        except Exception:
+            pass
+    _ver = _h.hexdigest()[:8]
     return """/* خدمة العمل دون اتصال — موقع طارق الجندي */
-const CACHE = 'tg-v1';
+const CACHE = 'tg-%s';
 const SHELL = %s;
 const IMGS = %s;
 self.addEventListener('install', e => {
@@ -569,7 +577,7 @@ self.addEventListener('fetch', e => {
     return res;
   }).catch(() => caches.match(req).then(hit => hit || caches.match('index.html'))));
 });
-""" % (json.dumps(shell), json.dumps(imgs))
+""" % (_ver, json.dumps(shell), json.dumps(imgs))
 
 
 def write_kb(posts):

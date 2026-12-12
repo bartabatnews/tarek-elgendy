@@ -1,5 +1,5 @@
 /* خدمة العمل دون اتصال — موقع طارق الجندي */
-const CACHE = 'tg-v1';
+const CACHE = 'tg-b71bfd86';
 const SHELL = ["index.html", "news.html", "archive.html", "search.html", "about.html", "contact.html", "style.css", "app.js", "manifest.webmanifest", "img/logo.jpg", "img/icon-192.png", "fonts/Amiri-Regular.ttf", "fonts/Amiri-Bold.ttf", "data/search.json"];
 const IMGS = ["img/6a7e1ea93975-1.jpg", "img/3135fdff6e45-1.jpg", "img/69886d3db219-1.jpg", "img/62a910362619-1.jpg", "img/58ed96465731-1.jpg", "img/58ed96465731-1.jpg"];
 self.addEventListener('install', e => {
