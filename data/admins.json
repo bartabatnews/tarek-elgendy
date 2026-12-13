@@ -6,12 +6,6 @@
    "name": "طارق الجندي",
    "role": "owner",
    "added": "2026-12-13"
-  },
-  {
-   "login": "test-second-admin",
-   "name": "مشرف تجريبي",
-   "role": "admin",
-   "added": "2026-12-13"
   }
  ]
 }
