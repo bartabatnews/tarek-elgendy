@@ -306,6 +306,9 @@ def build_news(posts, st):
         + header(prefix, "news") + body + footer(prefix, posts[0]["date"])
 
 
+DESC_FIX = {}
+
+
 def build_post(p, posts, st):
     prefix = "../"
     url = "%spost/%s.html" % (SITE, p["id"])
@@ -330,7 +333,7 @@ def build_post(p, posts, st):
     </div>"""
     rel = [x for x in posts if x["id"] != p["id"] and x["cat"] == p["cat"]][:3] or [x for x in posts if x["id"] != p["id"]][:3]
     rel_html = "".join('<li><a href="%s.html">%s</a> <span>· %s</span></li>' % (r["id"], esc(r["title"]), ar_date(r["date"], with_day=False)) for r in rel)
-    desc = shorten(p.get("text") or p.get("title"), 155)
+    desc = DESC_FIX.get(p["id"]) or shorten(p.get("text") or p.get("title"), 155)
     _logo = {"@type": "ImageObject", "url": SITE + "img/icon-192.png", "width": 192, "height": 192}
     jsonld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": p["title"],
               "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url},
@@ -602,6 +605,12 @@ def write_kb(posts):
 
 def main():
     posts, st = load()
+    _seen = set()
+    for _p in posts:
+        _d = shorten(_p.get("text") or _p.get("title"), 155)
+        if _d in _seen:
+            DESC_FIX[_p["id"]] = shorten("%s — %s" % (_d, ar_date(_p["date"])), 155)
+        _seen.add(_d)
     write_kb(posts)
     os.makedirs(os.path.join(ROOT, "post"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "section"), exist_ok=True)
