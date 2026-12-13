@@ -180,7 +180,9 @@
       readFile('posts.json', []), readFile('drafts.json', []), readFile('deleted.json', []),
       readFile('settings.json', {}), readFile('config.json', {}), readFile('sync_log.json', []), readFile('requests.json', [])
     ]).then(function (r) {
-      S.posts = r[0] || []; S.drafts = r[1] || []; S.deleted = r[2] || [];
+      S.posts = (r[0] || []).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+      S.posts.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+      S.drafts = r[1] || []; S.deleted = r[2] || [];
       S.settings = r[3] || {}; S.config = r[4] || {}; S.log = r[5] || []; S.requests = r[6] || [];
       setStatus('جاهز');
       renderHome(); renderPosts(); renderDrafts(); renderDeleted(); renderSync(); renderSettings();
