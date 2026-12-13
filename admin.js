@@ -8,6 +8,8 @@
 
   var S = { posts: [], drafts: [], deleted: [], settings: {}, config: {}, log: [], requests: [], sha: {} };
   var editingId = null, imgs = [];
+  var ME = '', ROLE = 'admin', ADMINS = { owner: '', admins: [] };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
   function say(id, t, bad) { var el = $(id); if (!el) return; el.textContent = t || ''; el.className = 'msg ' + (bad ? 'bad' : 'ok'); }
   function setStatus(t) { var el = $('status'); if (el) el.textContent = t; }
@@ -45,27 +47,56 @@
   }
 
   /* ---------- الدخول ---------- */
-  function verify(token) {
-    return fetch(API + '/repos/' + OWNER + '/' + REPO, { headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } }).then(function (r) { return r.ok; });
+  function whoami(token) {
+    return fetch(API + '/user', { headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; });
   }
-  $('f-login').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var k = $('l-key').value.trim();
+  function repoInfo(token) {
+    return fetch(API + '/repos/' + OWNER + '/' + REPO, { headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; });
+  }
+  function loadAdmins() {
+    return fetch('data/admins.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { ADMINS = (d && Array.isArray(d.admins)) ? d : { owner: '', admins: [] }; return ADMINS; })
+      .catch(function () { ADMINS = { owner: '', admins: [] }; return ADMINS; });
+  }
+  function admEntry(login) {
+    var l = String(login || '').toLowerCase();
+    return (ADMINS.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() === l; })[0] || null;
+  }
+
+  function signIn(k, email) {
     say('l-msg', 'جاري التحقق…');
-    verify(k).then(function (ok) {
-      if (!ok) { say('l-msg', 'المفتاح مش صح، أو مش عنده صلاحية على الموقع.', true); return; }
-      KEY = k; EMAIL = $('l-email').value.trim() || EMAIL;
+    return Promise.all([whoami(k), repoInfo(k), loadAdmins()]).then(function (res) {
+      var u = res[0], repo = res[1];
+      if (!u || !repo) { say('l-msg', 'المفتاح مش صح، أو مش عنده صلاحية على الموقع.', true); return false; }
+      var perms = repo.permissions || {};
+      var isOwner = !!perms.admin;
+      var listed = !!admEntry(u.login);
+      if (!isOwner && !listed) { say('l-msg', 'حساب ' + u.login + ' مش مضاف كمشرف على الموقع. اطلب من صاحب الموقع يضيفك الأول.', true); return false; }
+      if (!isOwner && !perms.push) { say('l-msg', 'المفتاح ده مقدرش يكتب على الموقع. اعمل مفتاح جديد وفعّل عليه Contents: Read and write.', true); return false; }
+      KEY = k; ME = u.login; ROLE = isOwner ? 'owner' : 'admin';
+      EMAIL = email || EMAIL;
       try { localStorage.setItem('tg_key', KEY); localStorage.setItem('tg_email', EMAIL); } catch (e) {}
       enter();
-    }).catch(function () { say('l-msg', 'مش قادر أوصل لجيت هاب. اتأكد من النت.', true); });
+      return true;
+    }).catch(function () { say('l-msg', 'مش قادر أوصل لجيت هاب. اتأكد من النت.', true); return false; });
+  }
+
+  $('f-login').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    signIn($('l-key').value.trim(), $('l-email').value.trim());
   });
   $('logout').addEventListener('click', function () { try { localStorage.removeItem('tg_key'); } catch (e) {} KEY = ''; location.reload(); });
 
   function enter() {
-    $('login').hidden = true; $('app').hidden = false; $('who').textContent = EMAIL;
+    $('login').hidden = true; $('app').hidden = false;
+    var e = admEntry(ME);
+    $('who').textContent = (e && e.name ? e.name : EMAIL) + (ME ? ' · @' + ME : '') + (ROLE === 'owner' ? ' · صاحب الموقع' : ' · مشرف');
+    renderAdmins();
     loadAll();
   }
-  if (KEY) verify(KEY).then(function (ok) { if (ok) enter(); });
+  if (KEY) signIn(KEY, EMAIL);
 
   /* ---------- تبويبات ---------- */
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
@@ -76,6 +107,70 @@
       window.scrollTo(0, 0);
     });
   });
+  /* ---------- المشرفون ---------- */
+  function renderAdmins() {
+    var box = $('adm-list'); if (!box) return;
+    var list = ADMINS.admins || [];
+    box.innerHTML = list.length ? list.map(function (a) {
+      var own = a.role === 'owner';
+      return '<div class="adm-row"><div><b>' + esc(a.name || a.login) + '</b> <span class="mini" dir="ltr">@' + esc(a.login) + '</span></div>' +
+        (own ? '<span class="pill">صاحب الموقع</span>' : (ROLE === 'owner' ? '<button class="btn red" type="button" data-del="' + esc(a.login) + '">إزالة</button>' : '')) + '</div>';
+    }).join('') : '<p class="mini">لسه مفيش مشرفين تانيين.</p>';
+    if ($('adm-add')) $('adm-add').hidden = (ROLE !== 'owner');
+    if ($('adm-note')) $('adm-note').hidden = (ROLE === 'owner');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-del]'), function (b) {
+      b.addEventListener('click', function () { removeAdmin(b.getAttribute('data-del')); });
+    });
+  }
+
+  function addAdmin() {
+    if (ROLE !== 'owner') { say('adm-msg', 'إدارة المشرفين لصاحب الموقع بس.', true); return; }
+    var login = ($('adm-login').value || '').trim().replace(/^@+/, '');
+    var name = ($('adm-name').value || '').trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(login)) { say('adm-msg', 'اكتب اسم حساب GitHub صح — حروف إنجليزي وأرقام وشرطات، زي ahmed2026.', true); return; }
+    if (admEntry(login)) { say('adm-msg', 'الحساب ده مضاف بالفعل.', true); return; }
+    say('adm-msg', 'جاري الإضافة…');
+    gh('/repos/' + OWNER + '/' + REPO + '/collaborators/' + encodeURIComponent(login), { method: 'PUT', body: JSON.stringify({ permission: 'push' }) })
+      .then(function () { return readFile('admins.json', { owner: ME, admins: [] }); })
+      .then(function (data) {
+        data = data || { owner: ME, admins: [] };
+        data.owner = data.owner || ME;
+        data.admins = (data.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() !== login.toLowerCase(); });
+        data.admins.push({ login: login, name: name || login, role: 'admin', added: new Date().toISOString().slice(0, 10), by: ME });
+        return writeFile('admins.json', data, 'مشرفين: إضافة ' + login);
+      })
+      .then(function () { return loadAdmins(); })
+      .then(function () {
+        $('adm-login').value = ''; $('adm-name').value = '';
+        renderAdmins();
+        say('adm-msg', 'تمت الإضافة. هيوصله إيميل دعوة من GitHub على إيميل حسابه، وبعد ما يقبلها يدخل اللوحة بمفتاحه هو.');
+      })
+      .catch(function (e) {
+        var m = e.message || '';
+        if (/Not Found/i.test(m)) m = 'مفيش حساب GitHub بالاسم ده. اكتب اسم الحساب (مش الإيميل).';
+        say('adm-msg', 'فشل: ' + m, true);
+      });
+  }
+
+  function removeAdmin(login) {
+    if (ROLE !== 'owner') { say('adm-msg', 'إدارة المشرفين لصاحب الموقع بس.', true); return; }
+    if (!confirm('تشيل ' + login + ' من المشرفين؟ مش هيقدر يدخل اللوحة تاني.')) return;
+    say('adm-msg', 'جاري الإزالة…');
+    gh('/repos/' + OWNER + '/' + REPO + '/collaborators/' + encodeURIComponent(login), { method: 'DELETE' })
+      .catch(function () { return null; })
+      .then(function () { return readFile('admins.json', { owner: ME, admins: [] }); })
+      .then(function (data) {
+        data = data || { owner: ME, admins: [] };
+        data.admins = (data.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() !== login.toLowerCase(); });
+        return writeFile('admins.json', data, 'مشرفين: إزالة ' + login);
+      })
+      .then(function () { return loadAdmins(); })
+      .then(function () { renderAdmins(); say('adm-msg', 'اتشال.'); })
+      .catch(function (e) { say('adm-msg', 'فشل: ' + e.message, true); });
+  }
+
+  if ($('b-addadm')) $('b-addadm').addEventListener('click', addAdmin);
+
   function goTab(t) { var b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.click(); }
 
   /* ---------- تحميل ---------- */

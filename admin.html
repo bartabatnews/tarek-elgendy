@@ -62,6 +62,9 @@ body{background:var(--paper)}
 .log div{padding:4px 0;border-bottom:1px dotted var(--rule)}
 .sel{width:22px;height:22px;flex:0 0 auto}
 .foot{font-size:12px;color:var(--muted);text-align:center;padding:18px 0}
+.adm-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dotted var(--rule)}
+.adm-row:last-child{border-bottom:0}
+.adm-row .btn{padding:6px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -76,6 +79,7 @@ body{background:var(--paper)}
       <label class="field">مفتاح النشر<input id="l-key" type="password" dir="ltr" autocomplete="current-password" placeholder="github_pat_…" required></label>
       <div class="btnrow"><button class="btn" type="submit">دخول</button></div>
       <p class="msg" id="l-msg" role="status"></p>
+      <p class="mini">مشرف جديد؟ لازم صاحب الموقع يضيفك الأول، وبعدها تعمل مفتاح نشر خاص بك من <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub</a> (اختر المستودع tarek-elgendy وفعّل Contents: Read and write).</p>
     </form>
   </div>
 
@@ -187,6 +191,19 @@ body{background:var(--paper)}
     </section>
 
     <section id="tab-settings" class="dash" style="margin-top:14px" hidden>
+      <div class="card">
+        <h2>المشرفون</h2>
+        <p class="mini">أي حد تضيفه هنا يقدر يدخل اللوحة وينشر ويعدّل زييك. إنت بس اللي تضيف وتشيل.</p>
+        <div id="adm-list">…</div>
+        <div id="adm-add" hidden>
+          <label class="field">اسم المشرف<input id="adm-name" maxlength="60" placeholder="مثال: أحمد محمود"></label>
+          <label class="field">حساب GitHub بتاعه<input id="adm-login" dir="ltr" maxlength="39" placeholder="ahmed2026"></label>
+          <p class="mini">لازم يكون عنده حساب على GitHub (مجاني). اكتب اسم الحساب مش الإيميل.</p>
+          <div class="btnrow"><button class="btn" type="button" id="b-addadm">أضف مشرف</button></div>
+        </div>
+        <p class="msg" id="adm-note" hidden>إدارة المشرفين لصاحب الموقع بس.</p>
+        <p class="msg" id="adm-msg" role="status"></p>
+      </div>
       <div class="card">
         <h2>إعدادات الموقع</h2>
         <label class="field">اسم الموقع<input id="st-name" maxlength="60"></label>
