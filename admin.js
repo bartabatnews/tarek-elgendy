@@ -178,6 +178,22 @@
       .catch(function (e) { say('adm-msg', adminErr(e), true); });
   }
 
+  function inviteText() {
+    var last = (ADMINS.admins || []).filter(function (a) { return a.role !== 'owner'; }).slice(-1)[0];
+    var who = last ? (last.name || last.login) : 'المشرف الجديد';
+    return 'أهلاً ' + who + ' — إنت بقيت مشرف على موقع طارق الجندي.\n' +
+      '١) هيوصلك إيميل دعوة من GitHub، اقبله (لازم يكون عندك حساب GitHub).\n' +
+      '٢) افتح لوحة التحكم: https://bartabatnews.github.io/tarek-elgendy/admin.html\n' +
+      '٣) اعمل مفتاح نشر من هنا: https://github.com/settings/personal-access-tokens/new — اختر المستودع bartabatnews/tarek-elgendy وفعّل Contents: Read and write، وبعدها انسخ المفتاح.\n' +
+      '٤) في اللوحة اكتب إيميلك والصق المفتاح واضغط دخول.';
+  }
+  if ($('b-invite')) $('b-invite').addEventListener('click', function () {
+    var t = inviteText();
+    var done = function () { say('adm-msg', 'الرسالة اتنسخت — ابعتها للمشرف على واتساب.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(function () { say('adm-msg', t); });
+    else say('adm-msg', t);
+  });
+
   if ($('b-addadm')) $('b-addadm').addEventListener('click', addAdmin);
 
   function goTab(t) { var b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.click(); }

@@ -200,7 +200,10 @@ body{background:var(--paper)}
           <label class="field">اسم المشرف<input id="adm-name" maxlength="60" placeholder="مثال: أحمد محمود"></label>
           <label class="field">حساب GitHub بتاعه<input id="adm-login" dir="ltr" maxlength="39" placeholder="ahmed2026"></label>
           <p class="mini">لازم يكون عنده حساب على GitHub (مجاني). اكتب اسم الحساب مش الإيميل.</p>
-          <div class="btnrow"><button class="btn" type="button" id="b-addadm">أضف مشرف</button></div>
+          <div class="btnrow">
+            <button class="btn" type="button" id="b-addadm">أضف مشرف</button>
+            <button class="btn ghost" type="button" id="b-invite">انسخ رسالة الدعوة</button>
+          </div>
         </div>
         <p class="msg" id="adm-note" hidden>إدارة المشرفين لصاحب الموقع بس.</p>
         <p class="msg" id="adm-msg" role="status"></p>
