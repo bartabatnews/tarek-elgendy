@@ -71,7 +71,8 @@ def load():
         st = {}
     dead = set(st.get("deleted_ids", []))
     posts = [p for p in posts if p["id"] not in dead]
-    posts.sort(key=lambda p: (0 if p.get("pinned") else 1, str(p.get("date") or "")))
+    posts.sort(key=lambda p: str(p.get("date") or ""), reverse=True)
+    posts.sort(key=lambda p: 0 if p.get("pinned") else 1)
     return posts, st
 
 
