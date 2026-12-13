@@ -123,6 +123,15 @@
     });
   }
 
+  function adminErr(e) {
+    var m = (e && e.message) || '';
+    if (/Resource not accessible|403/i.test(m)) {
+      return 'مفتاح النشر بتاعك مش مسموح له يضيف مشرفين. افتح GitHub ← Settings ← Developer settings ← مفتاحك، وضيف صلاحية Administration: Read and write، وبعدها جرّب تاني.';
+    }
+    if (/Not Found|404/i.test(m)) return 'مفيش حساب GitHub بالاسم ده. اكتب اسم الحساب (مش الإيميل) واتأكد منه.';
+    return 'فشل: ' + m;
+  }
+
   function addAdmin() {
     if (ROLE !== 'owner') { say('adm-msg', 'إدارة المشرفين لصاحب الموقع بس.', true); return; }
     var login = ($('adm-login').value || '').trim().replace(/^@+/, '');
@@ -147,9 +156,7 @@
         say('adm-msg', 'تمت الإضافة. هيوصله إيميل دعوة من GitHub على إيميل حسابه، وبعد ما يقبلها يدخل اللوحة بمفتاحه هو.');
       })
       .catch(function (e) {
-        var m = e.message || '';
-        if (/Not Found/i.test(m)) m = 'مفيش حساب GitHub بالاسم ده. اكتب اسم الحساب (مش الإيميل).';
-        say('adm-msg', 'فشل: ' + m, true);
+        say('adm-msg', adminErr(e), true);
       });
   }
 
@@ -168,7 +175,7 @@
       })
       .then(function (data) { ADMINS.admins = (data && data.admins) || ADMINS.admins; })
       .then(function () { renderAdmins(); say('adm-msg', 'اتشال.'); })
-      .catch(function (e) { say('adm-msg', 'فشل: ' + e.message, true); });
+      .catch(function (e) { say('adm-msg', adminErr(e), true); });
   }
 
   if ($('b-addadm')) $('b-addadm').addEventListener('click', addAdmin);
