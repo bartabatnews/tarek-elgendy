@@ -403,7 +403,7 @@
       renderDrafts();
       return;
     }
-    var doc = Object.assign({}, post, { img_b64: imgs_b64, site: 'tarek' });
+    var doc = Object.assign({}, post, { img_b64: imgs_b64, site: 'tarek', ts: Date.now(), tag: post.cat || 'أخبار' });
     fdb.collection('tarek_posts').doc(post.id).set(doc)
       .then(function () { return fdb.collection('tarek_deleted').doc(post.id).delete().catch(function () {}); })
       .then(function () {
