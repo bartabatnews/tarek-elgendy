@@ -137,9 +137,10 @@
         data.owner = data.owner || ME;
         data.admins = (data.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() !== login.toLowerCase(); });
         data.admins.push({ login: login, name: name || login, role: 'admin', added: new Date().toISOString().slice(0, 10), by: ME });
+        ADMINS.admins = data.admins;
         return writeFile('admins.json', data, 'مشرفين: إضافة ' + login);
       })
-      .then(function () { return loadAdmins(); })
+      .then(function (data) { ADMINS.admins = (data && data.admins) || ADMINS.admins; })
       .then(function () {
         $('adm-login').value = ''; $('adm-name').value = '';
         renderAdmins();
@@ -162,9 +163,10 @@
       .then(function (data) {
         data = data || { owner: ME, admins: [] };
         data.admins = (data.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() !== login.toLowerCase(); });
+        ADMINS.admins = data.admins;
         return writeFile('admins.json', data, 'مشرفين: إزالة ' + login);
       })
-      .then(function () { return loadAdmins(); })
+      .then(function (data) { ADMINS.admins = (data && data.admins) || ADMINS.admins; })
       .then(function () { renderAdmins(); say('adm-msg', 'اتشال.'); })
       .catch(function (e) { say('adm-msg', 'فشل: ' + e.message, true); });
   }
