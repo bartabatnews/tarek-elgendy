@@ -9,6 +9,16 @@
   var S = { posts: [], drafts: [], deleted: [], settings: {}, config: {}, log: [], requests: [], sha: {} };
   var editingId = null, imgs = [];
   var ME = '', ROLE = 'admin', ADMINS = { owner: '', admins: [] };
+  var FB = { apiKey: 'AIzaSyCJKlMZhQ1s4V5TyvN74zwV91LeXQIDESc', authDomain: 'bartabat-news.firebaseapp.com', projectId: 'bartabat-news', appId: '1:204672825201:web:0859dd4dc83e207c57a8d0' };
+  var OWNER_EMAIL = 'mohamedhanymo082@gmail.com';
+  var fapp = null, fauth = null, fdb = null;
+  if (window.firebase) {
+    try {
+      fapp = firebase.initializeApp(FB);
+      fauth = firebase.auth(fapp);
+      fdb = firebase.firestore(fapp);
+    } catch (e) {}
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
   function say(id, t, bad) { var el = $(id); if (!el) return; el.textContent = t || ''; el.className = 'msg ' + (bad ? 'bad' : 'ok'); }
@@ -46,57 +56,80 @@
     return gh('/repos/' + OWNER + '/' + REPO + '/contents/' + path, { method: 'PUT', body: JSON.stringify({ message: message, content: b64data, branch: BRANCH }) });
   }
 
-  /* ---------- الدخول ---------- */
-  function whoami(token) {
-    return fetch(API + '/user', { headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } })
-      .then(function (r) { return r.ok ? r.json() : null; });
+  /* ---------- الدخول (فايربيز: إيميل + كلمة سر) ---------- */
+  function errText(e) {
+    var c = (e && (e.code || e.message)) || '';
+    if (/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return 'الإيميل أو كلمة السر غلط.';
+    if (/too-many/.test(c)) return 'محاولات كتير. استنى شوية وجرب تاني.';
+    if (/network|offline/.test(c)) return 'مفيش اتصال بالإنترنت.';
+    if (/email-already-in-use/.test(c)) return 'الإيميل ده مسجل قبل كده.';
+    if (/permission|insufficient/.test(c)) return 'مش مسموح لك بالعملية دي.';
+    return 'حصلت مشكلة: ' + c;
   }
-  function repoInfo(token) {
-    return fetch(API + '/repos/' + OWNER + '/' + REPO, { headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } })
-      .then(function (r) { return r.ok ? r.json() : null; });
-  }
+
   function loadAdmins() {
-    return fetch('data/admins.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { ADMINS = (d && Array.isArray(d.admins)) ? d : { owner: '', admins: [] }; return ADMINS; })
-      .catch(function () { ADMINS = { owner: '', admins: [] }; return ADMINS; });
-  }
-  function admEntry(login) {
-    var l = String(login || '').toLowerCase();
-    return (ADMINS.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() === l; })[0] || null;
-  }
-
-  function signIn(k, email) {
-    say('l-msg', 'جاري التحقق…');
-    return Promise.all([whoami(k), repoInfo(k), loadAdmins()]).then(function (res) {
-      var u = res[0], repo = res[1];
-      if (!u || !repo) { say('l-msg', 'المفتاح مش صح، أو مش عنده صلاحية على الموقع.', true); return false; }
-      var perms = repo.permissions || {};
-      var isOwner = !!perms.admin;
-      var listed = !!admEntry(u.login);
-      if (!isOwner && !listed) { say('l-msg', 'حساب ' + u.login + ' مش مضاف كمشرف على الموقع. اطلب من صاحب الموقع يضيفك الأول.', true); return false; }
-      if (!isOwner && !perms.push) { say('l-msg', 'المفتاح ده مقدرش يكتب على الموقع. اعمل مفتاح جديد وفعّل عليه Contents: Read and write.', true); return false; }
-      KEY = k; ME = u.login; ROLE = isOwner ? 'owner' : 'admin';
-      EMAIL = email || EMAIL;
-      try { localStorage.setItem('tg_key', KEY); localStorage.setItem('tg_email', EMAIL); } catch (e) {}
-      enter();
-      return true;
-    }).catch(function () { say('l-msg', 'مش قادر أوصل لجيت هاب. اتأكد من النت.', true); return false; });
+    if (!fdb) return Promise.resolve(ADMINS);
+    return fdb.collection('tarek_admins').get().then(function (snap) {
+      var list = [];
+      snap.forEach(function (d) { var v = d.data() || {}; list.push({ email: d.id, name: v.name || d.id, at: v.at || '' }); });
+      ADMINS = { owner: OWNER_EMAIL, admins: list };
+      return ADMINS;
+    }).catch(function () { ADMINS = { owner: OWNER_EMAIL, admins: ADMINS.admins || [] }; return ADMINS; });
   }
 
-  $('f-login').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    signIn($('l-key').value.trim(), $('l-email').value.trim());
-  });
-  $('logout').addEventListener('click', function () { try { localStorage.removeItem('tg_key'); } catch (e) {} KEY = ''; location.reload(); });
+  function isAdminEmail(email) {
+    var em = String(email || '').toLowerCase();
+    if (!em) return Promise.resolve(false);
+    if (em === OWNER_EMAIL) return Promise.resolve(true);
+    if (!fdb) return Promise.resolve(false);
+    return fdb.collection('tarek_admins').doc(em).get().then(function (d) { return d.exists; }).catch(function () { return false; });
+  }
 
-  function enter() {
-    $('login').hidden = true; $('app').hidden = false;
-    var e = admEntry(ME);
-    $('who').textContent = (e && e.name ? e.name : EMAIL) + (ME ? ' · @' + ME : '') + (ROLE === 'owner' ? ' · صاحب الموقع' : ' · مشرف');
+  function enter(user) {
+    ME = user.email || '';
+    ROLE = (ME.toLowerCase() === OWNER_EMAIL) ? 'owner' : 'admin';
+    $('login').hidden = true; $('denied').hidden = true; $('app').hidden = false;
+    $('who').textContent = ME + (ROLE === 'owner' ? ' (صاحب الموقع)' : ' (مشرف)');
+    if (ROLE !== 'owner') {
+      ['sync', 'settings'].forEach(function (t) { var b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.hidden = true; });
+      var last = document.querySelector('#tabs button[data-tab="home"]'); if (last) last.click();
+    } else if (!KEY) {
+      var k = window.prompt('الصق مفتاح النشر مرة واحدة على الجهاز ده (بيتخزن هنا بس):');
+      if (k) { KEY = k.trim(); try { localStorage.setItem('tg_key', KEY); } catch (e) {} }
+    }
     renderAdmins();
     loadAll();
   }
-  if (KEY) signIn(KEY, EMAIL);
+
+  if (fauth) {
+    fauth.onAuthStateChanged(function (user) {
+      if (!user) { $('app').hidden = true; $('denied').hidden = true; $('login').hidden = false; return; }
+      isAdminEmail(user.email).then(function (ok) {
+        if (ok) enter(user);
+        else { $('login').hidden = true; $('app').hidden = true; $('denied').hidden = false; }
+      });
+    });
+    $('f-login').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      say('l-msg', 'جاري الدخول…');
+      fauth.signInWithEmailAndPassword($('l-email').value.trim(), $('l-pass').value)
+        .then(function () { say('l-msg', ''); })
+        .catch(function (e) { say('l-msg', errText(e), true); });
+    });
+    $('b-forgot').addEventListener('click', function () {
+      var em = $('l-email').value.trim();
+      if (!em) { say('l-msg', 'اكتب الإيميل الأول وبعدها اضغط «نسيت كلمة السر».', true); return; }
+      fauth.sendPasswordResetEmail(em)
+        .then(function () { say('l-msg', 'اتبعت لك إيميل فيه رابط تحدّد منه كلمة السر. شوف الوارد أو الرسائل المزعجة.'); })
+        .catch(function (e) { say('l-msg', errText(e), true); });
+    });
+    var out = function () { fauth.signOut(); };
+    $('logout').addEventListener('click', out);
+    if ($('b-out-denied')) $('b-out-denied').addEventListener('click', out);
+  } else {
+    $('login').hidden = false;
+    say('l-msg', 'مش قادر أحمّل الدخول. اتأكد من النت وجرّب تحديث الصفحة.', true);
+  }
 
   /* ---------- تبويبات ---------- */
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
@@ -107,99 +140,104 @@
       window.scrollTo(0, 0);
     });
   });
-  /* ---------- المشرفون ---------- */
+  /* ---------- المشرفون (إيميل + كلمة سر من فايربيز) ---------- */
   function renderAdmins() {
     var box = $('adm-list'); if (!box) return;
-    var list = ADMINS.admins || [];
-    box.innerHTML = list.length ? list.map(function (a) {
-      var own = a.role === 'owner';
-      return '<div class="adm-row"><div><b>' + esc(a.name || a.login) + '</b> <span class="mini" dir="ltr">@' + esc(a.login) + '</span></div>' +
-        (own ? '<span class="pill">صاحب الموقع</span>' : (ROLE === 'owner' ? '<button class="btn red" type="button" data-del="' + esc(a.login) + '">إزالة</button>' : '')) + '</div>';
-    }).join('') : '<p class="mini">لسه مفيش مشرفين تانيين.</p>';
+    var list = (ADMINS.admins || []).filter(function (a) { return String(a.email || '').toLowerCase() !== OWNER_EMAIL; });
+    box.innerHTML = '';
+    var ownerRow = document.createElement('div'); ownerRow.className = 'adm-row';
+    var ol = document.createElement('div'); ol.innerHTML = '<b dir="ltr">' + esc(OWNER_EMAIL) + '</b> <span class="mini">(صاحب الموقع)</span>';
+    ownerRow.appendChild(ol); box.appendChild(ownerRow);
+    list.forEach(function (a) {
+      var row = document.createElement('div'); row.className = 'adm-row';
+      var l = document.createElement('div'); l.innerHTML = '<b dir="ltr">' + esc(a.email) + '</b>';
+      row.appendChild(l);
+      if (ROLE === 'owner') {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn red'; b.textContent = 'إزالة';
+        b.addEventListener('click', function () { removeAdmin(a.email); });
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+    });
     if ($('adm-add')) $('adm-add').hidden = (ROLE !== 'owner');
     if ($('adm-note')) $('adm-note').hidden = (ROLE === 'owner');
-    Array.prototype.forEach.call(box.querySelectorAll('button[data-del]'), function (b) {
-      b.addEventListener('click', function () { removeAdmin(b.getAttribute('data-del')); });
-    });
-  }
-
-  function adminErr(e) {
-    var m = (e && e.message) || '';
-    if (/Resource not accessible|403/i.test(m)) {
-      return 'مفتاح النشر بتاعك مش مسموح له يضيف مشرفين. افتح GitHub ← Settings ← Developer settings ← مفتاحك، وضيف صلاحية Administration: Read and write، وبعدها جرّب تاني.';
-    }
-    if (/Not Found|404/i.test(m)) return 'مفيش حساب GitHub بالاسم ده. اكتب اسم الحساب (مش الإيميل) واتأكد منه.';
-    return 'فشل: ' + m;
   }
 
   function addAdmin() {
-    if (ROLE !== 'owner') { say('adm-msg', 'إدارة المشرفين لصاحب الموقع بس.', true); return; }
-    var login = ($('adm-login').value || '').trim().replace(/^@+/, '');
-    var name = ($('adm-name').value || '').trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(login)) { say('adm-msg', 'اكتب اسم حساب GitHub صح — حروف إنجليزي وأرقام وشرطات، زي ahmed2026.', true); return; }
-    if (admEntry(login)) { say('adm-msg', 'الحساب ده مضاف بالفعل.', true); return; }
-    say('adm-msg', 'جاري الإضافة…');
-    gh('/repos/' + OWNER + '/' + REPO + '/collaborators/' + encodeURIComponent(login), { method: 'PUT', body: JSON.stringify({ permission: 'push' }) })
-      .then(function () { return readFile('admins.json', { owner: ME, admins: [] }); })
-      .then(function (data) {
-        data = data || { owner: ME, admins: [] };
-        data.owner = data.owner || ME;
-        data.admins = (data.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() !== login.toLowerCase(); });
-        data.admins.push({ login: login, name: name || login, role: 'admin', added: new Date().toISOString().slice(0, 10), by: ME });
-        ADMINS.admins = data.admins;
-        return writeFile('admins.json', data, 'مشرفين: إضافة ' + login);
-      })
-      .then(function (data) { ADMINS.admins = (data && data.admins) || ADMINS.admins; })
-      .then(function () {
-        $('adm-login').value = ''; $('adm-name').value = '';
-        renderAdmins();
-        say('adm-msg', 'تمت الإضافة. هيوصله إيميل دعوة من GitHub على إيميل حسابه، وبعد ما يقبلها يدخل اللوحة بمفتاحه هو.');
-      })
-      .catch(function (e) {
-        say('adm-msg', adminErr(e), true);
-      });
+    if (ROLE !== 'owner') { say('adm-msg', 'إضافة المشرفين لصاحب الموقع بس.', true); return; }
+    var em = ($('adm-email').value || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { say('adm-msg', 'اكتب إيميل صح، زي name@gmail.com.', true); return; }
+    if (em === OWNER_EMAIL) { say('adm-msg', 'ده إيميلك إنت، وهو صاحب الموقع أصلاً.', true); return; }
+    say('adm-msg', 'جاري إضافة المشرف…');
+    var tmp = Array.from(crypto.getRandomValues(new Uint8Array(18))).map(function (x) { return x.toString(36); }).join('') + 'Aa1!';
+    var secApp = null;
+    var p;
+    try {
+      secApp = firebase.initializeApp(FB, 'sec' + Date.now());
+      var sa = firebase.auth(secApp);
+      p = sa.createUserWithEmailAndPassword(em, tmp)
+        .then(function () { return sa.sendPasswordResetEmail(em); })
+        .then(function () { return sa.signOut(); })
+        .catch(function (e) {
+          if (/email-already-in-use/.test((e && e.code) || '')) return fauth.sendPasswordResetEmail(em);
+          throw e;
+        });
+    } catch (e) { p = Promise.reject(e); }
+    p.then(function () {
+      return fdb.collection('tarek_admins').doc(em).set({ email: em, by: ME, at: new Date().toISOString() });
+    }).then(function () {
+      if (secApp) { try { secApp.delete(); } catch (e) {} }
+      $('adm-email').value = '';
+      return loadAdmins();
+    }).then(function () {
+      renderAdmins();
+      say('adm-msg', 'تمت الإضافة. اتبعت لـ ' + em + ' إيميل يحدّد منه كلمة السر.');
+    }).catch(function (e) { say('adm-msg', errText(e), true); });
   }
 
-  function removeAdmin(login) {
-    if (ROLE !== 'owner') { say('adm-msg', 'إدارة المشرفين لصاحب الموقع بس.', true); return; }
-    if (!confirm('تشيل ' + login + ' من المشرفين؟ مش هيقدر يدخل اللوحة تاني.')) return;
+  function removeAdmin(em) {
+    if (ROLE !== 'owner') { say('adm-msg', 'إزالة المشرفين لصاحب الموقع بس.', true); return; }
+    if (!confirm('إزالة ' + em + ' من المشرفين؟')) return;
     say('adm-msg', 'جاري الإزالة…');
-    gh('/repos/' + OWNER + '/' + REPO + '/collaborators/' + encodeURIComponent(login), { method: 'DELETE' })
-      .catch(function () { return null; })
-      .then(function () { return readFile('admins.json', { owner: ME, admins: [] }); })
-      .then(function (data) {
-        data = data || { owner: ME, admins: [] };
-        data.admins = (data.admins || []).filter(function (a) { return String(a.login || '').toLowerCase() !== login.toLowerCase(); });
-        ADMINS.admins = data.admins;
-        return writeFile('admins.json', data, 'مشرفين: إزالة ' + login);
-      })
-      .then(function (data) { ADMINS.admins = (data && data.admins) || ADMINS.admins; })
+    fdb.collection('tarek_admins').doc(em).delete()
+      .then(function () { return loadAdmins(); })
       .then(function () { renderAdmins(); say('adm-msg', 'اتشال.'); })
-      .catch(function (e) { say('adm-msg', adminErr(e), true); });
+      .catch(function (e) { say('adm-msg', errText(e), true); });
   }
-
-  function inviteText() {
-    var last = (ADMINS.admins || []).filter(function (a) { return a.role !== 'owner'; }).slice(-1)[0];
-    var who = last ? (last.name || last.login) : 'المشرف الجديد';
-    return 'أهلاً ' + who + ' — إنت بقيت مشرف على موقع طارق الجندي.\n' +
-      '١) هيوصلك إيميل دعوة من GitHub، اقبله (لازم يكون عندك حساب GitHub).\n' +
-      '٢) افتح لوحة التحكم: https://bartabatnews.github.io/tarek-elgendy/admin.html\n' +
-      '٣) اعمل مفتاح نشر من هنا: https://github.com/settings/personal-access-tokens/new — اختر المستودع bartabatnews/tarek-elgendy وفعّل Contents: Read and write، وبعدها انسخ المفتاح.\n' +
-      '٤) في اللوحة اكتب إيميلك والصق المفتاح واضغط دخول.';
-  }
-  if ($('b-invite')) $('b-invite').addEventListener('click', function () {
-    var t = inviteText();
-    var done = function () { say('adm-msg', 'الرسالة اتنسخت — ابعتها للمشرف على واتساب.'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(function () { say('adm-msg', t); });
-    else say('adm-msg', t);
-  });
 
   if ($('b-addadm')) $('b-addadm').addEventListener('click', addAdmin);
 
   function goTab(t) { var b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.click(); }
 
   /* ---------- تحميل ---------- */
+  var RAW = 'https://raw.githubusercontent.com/bartabatnews/tarek-elgendy/main/data/';
+
+  function loadAllEditor() {
+    setStatus('جاري التحميل…');
+    Promise.all([
+      fetch(RAW + 'posts.json?t=' + Date.now()).then(function (r) { return r.json(); }).catch(function () { return []; }),
+      fdb.collection('tarek_posts').get(),
+      fdb.collection('tarek_deleted').get()
+    ]).then(function (r) {
+      var base = r[0] || [], overlay = {}, dead = {};
+      r[1].forEach(function (d) { overlay[d.id] = d.data(); });
+      r[2].forEach(function (d) { dead[d.id] = true; });
+      var map = {};
+      base.forEach(function (p) { map[p.id] = p; });
+      Object.keys(overlay).forEach(function (id) { map[id] = Object.assign({}, map[id] || {}, overlay[id]); });
+      Object.keys(dead).forEach(function (id) { delete map[id]; });
+      S.posts = Object.keys(map).map(function (k) { return map[k]; });
+      S.posts.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+      S.posts.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+      S.drafts = []; try { S.drafts = JSON.parse(localStorage.getItem('tg_drafts') || '[]'); } catch (e) {}
+      S.deleted = []; S.settings = {}; S.config = {}; S.log = []; S.requests = [];
+      setStatus('جاهز');
+      renderHome(); renderPosts(); renderDrafts();
+    }).catch(function (e) { setStatus('خطأ في التحميل'); say('h-last', 'مش قادر أحمّل البيانات: ' + e.message, true); });
+  }
+
   function loadAll() {
+    if (ROLE !== 'owner') return loadAllEditor();
     setStatus('جاري التحميل…');
     Promise.all([
       readFile('posts.json', []), readFile('drafts.json', []), readFile('deleted.json', []),
@@ -349,7 +387,39 @@
     return chain.then(function () { return paths; });
   }
 
+  function publishEditor(draft) {
+    var post = collect(); if (!post) return;
+    $('b-publish').disabled = true; $('b-draft').disabled = true;
+    say('p-msg', draft ? 'جاري حفظ المسودة…' : 'جاري النشر…');
+    var imgs_b64 = imgs.map(function (u, i) { return { n: i + 1, data: u }; });
+    post.images = imgs.map(function (u, i) { return 'img/' + post.id + '-' + (i + 1) + '.jpg'; });
+    post.by = ME;
+    if (draft) {
+      var ds = S.drafts.filter(function (x) { return x.id !== post.id; }); ds.unshift(post);
+      S.drafts = ds;
+      try { localStorage.setItem('tg_drafts', JSON.stringify(ds)); } catch (e) {}
+      say('p-msg', 'اتحفظت كمسودة على الجهاز ده.');
+      $('b-publish').disabled = false; $('b-draft').disabled = false;
+      renderDrafts();
+      return;
+    }
+    var doc = Object.assign({}, post, { img_b64: imgs_b64, site: 'tarek' });
+    fdb.collection('tarek_posts').doc(post.id).set(doc)
+      .then(function () { return fdb.collection('tarek_deleted').doc(post.id).delete().catch(function () {}); })
+      .then(function () {
+        var i = -1; S.posts.forEach(function (p, k) { if (p.id === post.id) i = k; });
+        if (i >= 0) S.posts[i] = post; else S.posts.unshift(post);
+        var ds2 = S.drafts.filter(function (x) { return x.id !== post.id; }); S.drafts = ds2;
+        try { localStorage.setItem('tg_drafts', JSON.stringify(ds2)); } catch (e) {}
+        say('p-msg', 'اتنشر. الموقع هيتحدّث في خلال دقايق.');
+        resetEditor(); renderHome(); renderPosts(); renderDrafts();
+      })
+      .catch(function (e) { say('p-msg', 'فشل: ' + errText(e), true); })
+      .then(function () { $('b-publish').disabled = false; $('b-draft').disabled = false; });
+  }
+
   function publish(draft) {
+    if (ROLE !== 'owner') return publishEditor(draft);
     var post = collect(); if (!post) return;
     $('b-publish').disabled = true; $('b-draft').disabled = true;
     say('p-msg', draft ? 'جاري حفظ المسودة…' : 'جاري النشر…');
@@ -424,7 +494,21 @@
       .catch(function (e) { say('pl-msg', 'فشل: ' + e.message, true); });
   }
 
+  function delPostEditor(id) {
+    if (!confirm('متأكد تحذف المنشور ده؟')) return;
+    setStatus('جاري الحذف…');
+    var p = S.posts.filter(function (x) { return x.id === id; })[0] || {};
+    fdb.collection('tarek_deleted').doc(id).set({ at: new Date().toISOString(), by: ME })
+      .then(function () { return fdb.collection('tarek_posts').doc(id).delete().catch(function () {}); })
+      .then(function () {
+        S.posts = S.posts.filter(function (x) { return x.id !== id; });
+        setStatus('اتحذف'); renderHome(); renderPosts();
+      })
+      .catch(function (e) { setStatus('فشل الحذف'); say('pl-msg', errText(e), true); });
+  }
+
   function delPost(id) {
+    if (ROLE !== 'owner') return delPostEditor(id);
     if (!confirm('متأكد تحذف المنشور ده؟')) return;
     var p = S.posts.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
@@ -447,6 +531,17 @@
     var ids = [].slice.call(document.querySelectorAll('#posts .sel:checked')).map(function (c) { return c.dataset.id; });
     if (!ids.length) { say('pl-msg', 'اختار منشور واحد على الأقل.', true); return; }
     if (!confirm('حذف ' + ids.length + ' منشور؟')) return;
+    if (ROLE !== 'owner') {
+      say('pl-msg', 'جاري الحذف…');
+      Promise.all(ids.map(function (id) {
+        return fdb.collection('tarek_deleted').doc(id).set({ at: new Date().toISOString(), by: ME })
+          .then(function () { return fdb.collection('tarek_posts').doc(id).delete().catch(function () {}); });
+      })).then(function () {
+        S.posts = S.posts.filter(function (p) { return ids.indexOf(p.id) < 0; });
+        say('pl-msg', 'اتحذفوا.'); renderHome(); renderPosts();
+      }).catch(function (e) { say('pl-msg', errText(e), true); });
+      return;
+    }
     var ps = S.posts.filter(function (p) { return ids.indexOf(p.id) < 0; });
     var dl = S.deleted.slice();
     S.posts.forEach(function (p) { if (ids.indexOf(p.id) >= 0) dl.unshift(p); });

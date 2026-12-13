@@ -74,14 +74,22 @@ body{background:var(--paper)}
 
   <div id="login" class="login">
     <h1>دخول الإدارة</h1>
-    <p>اكتب الإيميل ومفتاح النشر. المفتاح بيتخزن على جهازك بس.</p>
+    <p>اكتب إيميلك وكلمة السر.</p>
     <form class="form" id="f-login" style="padding:0">
-      <label class="field">الإيميل<input id="l-email" type="email" dir="ltr" autocomplete="username" value="mohamedhanymo082@gmail.com"></label>
-      <label class="field">مفتاح النشر<input id="l-key" type="password" dir="ltr" autocomplete="current-password" placeholder="github_pat_…" required></label>
-      <div class="btnrow"><button class="btn" type="submit">دخول</button></div>
+      <label class="field">الإيميل<input id="l-email" type="email" dir="ltr" autocomplete="username" placeholder="name@gmail.com"></label>
+      <label class="field">كلمة السر<input id="l-pass" type="password" dir="ltr" autocomplete="current-password"></label>
+      <div class="btnrow">
+        <button class="btn" type="submit">دخول</button>
+        <button class="btn ghost" type="button" id="b-forgot">نسيت كلمة السر</button>
+      </div>
       <p class="msg" id="l-msg" role="status"></p>
-      <p class="mini">مشرف جديد؟ لازم صاحب الموقع يضيفك الأول، وبعدها تعمل مفتاح نشر خاص بك من <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub</a> (اختر المستودع tarek-elgendy وفعّل Contents: Read and write).</p>
+      <p class="mini">مشرف جديد؟ صاحب الموقع يضيف إيميلك، وهيوصلك إيميل تحدّد منه كلمة السر.</p>
     </form>
+  </div>
+  <div id="denied" class="login" hidden>
+    <h1>مش مصرح</h1>
+    <p>الإيميل ده مش مضاف كمشرف على الموقع. اطلب من صاحب الموقع يضيفك.</p>
+    <div class="btnrow"><button class="btn ghost" type="button" id="b-out-denied">خروج</button></div>
   </div>
 
   <div id="app" hidden>
@@ -194,18 +202,12 @@ body{background:var(--paper)}
     <section id="tab-settings" class="dash" style="margin-top:14px" hidden>
       <div class="card">
         <h2>المشرفون</h2>
-        <p class="mini">أي حد تضيفه هنا يقدر يدخل اللوحة وينشر ويعدّل زييك. إنت بس اللي تضيف وتشيل.</p>
-        <div id="adm-list">…</div>
+        <div id="adm-list" class="adm-list">…</div>
         <div id="adm-add" hidden>
-          <label class="field">اسم المشرف<input id="adm-name" maxlength="60" placeholder="مثال: أحمد محمود"></label>
-          <label class="field">حساب GitHub بتاعه<input id="adm-login" dir="ltr" maxlength="39" placeholder="ahmed2026"></label>
-          <p class="mini">لازم يكون عنده حساب على GitHub (مجاني). اكتب اسم الحساب مش الإيميل.</p>
-          <div class="btnrow">
-            <button class="btn" type="button" id="b-addadm">أضف مشرف</button>
-            <button class="btn ghost" type="button" id="b-invite">انسخ رسالة الدعوة</button>
-          </div>
+          <label class="field">إيميل مشرف جديد<input id="adm-email" type="email" dir="ltr" autocomplete="off" placeholder="name@gmail.com"></label>
+          <div class="btnrow"><button class="btn" type="button" id="b-addadm">إضافة مشرف</button></div>
         </div>
-        <p class="msg" id="adm-note" hidden>إدارة المشرفين لصاحب الموقع بس.</p>
+        <p class="msg" id="adm-note" hidden>إضافة المشرفين وإزالتهم لصاحب الموقع بس.</p>
         <p class="msg" id="adm-msg" role="status"></p>
       </div>
       <div class="card">
@@ -225,6 +227,9 @@ body{background:var(--paper)}
     <p class="foot">لوحة تحكم موقع طارق الجندي</p>
   </div>
 </main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>
