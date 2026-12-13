@@ -25,6 +25,7 @@
   function setStatus(t) { var el = $('status'); if (el) el.textContent = t; }
 
   function gh(path, opts) {
+    if (ROLE !== 'owner' || !fauth || !fauth.currentUser || !fauth.currentUser.emailVerified) return Promise.reject(new Error('الدخول لصاحب الموقع فقط.'));
     opts = opts || {};
     opts.headers = Object.assign({ 'Authorization': 'Bearer ' + KEY, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' }, opts.headers || {});
     return fetch(API + path, opts).then(function (r) {
@@ -71,7 +72,7 @@
     if (!fdb) return Promise.resolve(ADMINS);
     return fdb.collection('tarek_admins').get().then(function (snap) {
       var list = [];
-      snap.forEach(function (d) { var v = d.data() || {}; list.push({ email: d.id, name: v.name || d.id, at: v.at || '' }); });
+      snap.forEach(function (d) { var v = d.data() || {}; if (v.email === d.id) list.push({ email: d.id }); });
       ADMINS = { owner: OWNER_EMAIL, admins: list };
       return ADMINS;
     }).catch(function () { ADMINS = { owner: OWNER_EMAIL, admins: ADMINS.admins || [] }; return ADMINS; });
@@ -82,7 +83,7 @@
     if (!em) return Promise.resolve(false);
     if (em === OWNER_EMAIL) return Promise.resolve(true);
     if (!fdb) return Promise.resolve(false);
-    return fdb.collection('tarek_admins').doc(em).get().then(function (d) { return d.exists; }).catch(function () { return false; });
+    return fdb.collection('tarek_admins').doc(em).get().then(function (d) { return d.exists && d.data().email === em; }).catch(function () { return false; });
   }
 
   function enter(user) {
@@ -92,22 +93,39 @@
     $('who').textContent = ME + (ROLE === 'owner' ? ' (صاحب الموقع)' : ' (مشرف)');
     if (ROLE !== 'owner') {
       ['sync', 'settings'].forEach(function (t) { var b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.hidden = true; });
+      ['b-syncnow','imp-url','b-import','p-pin','b-backup','b-draft'].forEach(function (id) { var el = $(id); if (el) (el.closest('label') || el).hidden = true; });
       var last = document.querySelector('#tabs button[data-tab="home"]'); if (last) last.click();
     } else if (!KEY) {
       var k = window.prompt('الصق مفتاح النشر مرة واحدة على الجهاز ده (بيتخزن هنا بس):');
       if (k) { KEY = k.trim(); try { localStorage.setItem('tg_key', KEY); } catch (e) {} }
     }
-    renderAdmins();
+    if (ROLE === 'owner') loadAdmins().then(renderAdmins);
     loadAll();
   }
 
   if (fauth) {
     fauth.onAuthStateChanged(function (user) {
       if (!user) { $('app').hidden = true; $('denied').hidden = true; $('login').hidden = false; return; }
-      isAdminEmail(user.email).then(function (ok) {
+      user.reload().then(function () {
+        if (!user.emailVerified) {
+          $('login').hidden = true; $('app').hidden = true; $('denied').hidden = false;
+          $('denied-text').textContent = 'لازم تأكّد إيميلك الأول. اطلب رسالة التأكيد وافتح الرابط، وبعدها ادخل تاني.';
+          $('b-verify-email').hidden = false;
+          return null;
+        }
+        return user.getIdToken(true).then(function () { return isAdminEmail(user.email); });
+      }).then(function (ok) {
+        if (ok === null || fauth.currentUser !== user) return;
+        $('b-verify-email').hidden = true;
+        $('denied-text').textContent = 'الإيميل ده مش مضاف كمشرف على الموقع. اطلب من صاحب الموقع يضيفك.';
         if (ok) enter(user);
         else { $('login').hidden = true; $('app').hidden = true; $('denied').hidden = false; }
-      });
+      }).catch(function () { $('app').hidden = true; $('login').hidden = false; say('l-msg', 'مش قادر أتحقق من الحساب دلوقتي. جرّب تاني.', true); });
+    });
+    $('b-verify-email').addEventListener('click', function () {
+      var u = fauth.currentUser; if (!u || u.emailVerified) return;
+      u.sendEmailVerification().then(function () { say('verify-msg', 'راجع بريدك واضغط رابط التأكيد. بعد كده اعمل خروج وادخل تاني.'); })
+        .catch(function (e) { say('verify-msg', errText(e), true); });
     });
     $('f-login').addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -184,15 +202,14 @@
         });
     } catch (e) { p = Promise.reject(e); }
     p.then(function () {
-      return fdb.collection('tarek_admins').doc(em).set({ email: em, by: ME, at: new Date().toISOString() });
+      return fdb.collection('tarek_admins').doc(em).set({ email: em });
     }).then(function () {
-      if (secApp) { try { secApp.delete(); } catch (e) {} }
       $('adm-email').value = '';
       return loadAdmins();
     }).then(function () {
       renderAdmins();
       say('adm-msg', 'تمت الإضافة. اتبعت لـ ' + em + ' إيميل يحدّد منه كلمة السر.');
-    }).catch(function (e) { say('adm-msg', errText(e), true); });
+    }).catch(function (e) { say('adm-msg', errText(e), true); }).finally(function () { if (secApp) secApp.delete().catch(function () {}); });
   }
 
   function removeAdmin(em) {
@@ -219,17 +236,22 @@
       fdb.collection('tarek_posts').get(),
       fdb.collection('tarek_deleted').get()
     ]).then(function (r) {
-      var base = r[0] || [], overlay = {}, dead = {};
-      r[1].forEach(function (d) { overlay[d.id] = d.data(); });
-      r[2].forEach(function (d) { dead[d.id] = true; });
-      var map = {};
-      base.forEach(function (p) { map[p.id] = p; });
-      Object.keys(overlay).forEach(function (id) { map[id] = Object.assign({}, map[id] || {}, overlay[id]); });
-      Object.keys(dead).forEach(function (id) { delete map[id]; });
+      var map = Object.create(null);
+      (r[0] || []).forEach(function (p) { map[p.id] = p; });
+      r[1].forEach(function (d) {
+        var v = d.data(), old = map[d.id];
+        if (old) return;
+        if (!Object.prototype.hasOwnProperty.call(v, 'photos')) return;
+        map[d.id] = Object.assign({}, old || {id:d.id, origin:'site', date:''}, {
+          title:v.title, text:v.text, cat:v.cat, video_url:v.video_url,
+          images:(old && old.images) || []
+        });
+      });
+      r[2].forEach(function (d) { if (d.data().removed === true) delete map[d.id]; });
       S.posts = Object.keys(map).map(function (k) { return map[k]; });
       S.posts.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       S.posts.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
-      S.drafts = []; try { S.drafts = JSON.parse(localStorage.getItem('tg_drafts') || '[]'); } catch (e) {}
+      S.drafts = [];
       S.deleted = []; S.settings = {}; S.config = {}; S.log = []; S.requests = [];
       setStatus('جاهز');
       renderHome(); renderPosts(); renderDrafts();
@@ -302,7 +324,7 @@
       var e = document.createElement('button'); e.type = 'button'; e.textContent = 'تعديل'; e.addEventListener('click', function () { editPost(p.id); });
       var d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.textContent = 'حذف'; d.addEventListener('click', function () { delPost(p.id); });
       var dup = document.createElement('button'); dup.type = 'button'; dup.textContent = 'تكرار'; dup.addEventListener('click', function () { duplicate(p.id); });
-      row.appendChild(e); row.appendChild(dup); row.appendChild(d);
+      row.appendChild(e); if (ROLE === 'owner') row.appendChild(dup); row.appendChild(d);
     }
     return row;
   }
@@ -388,34 +410,17 @@
   }
 
   function publishEditor(draft) {
+    if (draft) return;
     var post = collect(); if (!post) return;
-    $('b-publish').disabled = true; $('b-draft').disabled = true;
-    say('p-msg', draft ? 'جاري حفظ المسودة…' : 'جاري النشر…');
-    var imgs_b64 = imgs.map(function (u, i) { return { n: i + 1, data: u }; });
-    post.images = imgs.map(function (u, i) { return 'img/' + post.id + '-' + (i + 1) + '.jpg'; });
-    post.by = ME;
-    if (draft) {
-      var ds = S.drafts.filter(function (x) { return x.id !== post.id; }); ds.unshift(post);
-      S.drafts = ds;
-      try { localStorage.setItem('tg_drafts', JSON.stringify(ds)); } catch (e) {}
-      say('p-msg', 'اتحفظت كمسودة على الجهاز ده.');
-      $('b-publish').disabled = false; $('b-draft').disabled = false;
-      renderDrafts();
-      return;
-    }
-    var doc = Object.assign({}, post, { img_b64: imgs_b64, site: 'tarek', ts: Date.now(), tag: post.cat || 'أخبار' });
-    fdb.collection('tarek_posts').doc(post.id).set(doc)
-      .then(function () { return fdb.collection('tarek_deleted').doc(post.id).delete().catch(function () {}); })
-      .then(function () {
-        var i = -1; S.posts.forEach(function (p, k) { if (p.id === post.id) i = k; });
-        if (i >= 0) S.posts[i] = post; else S.posts.unshift(post);
-        var ds2 = S.drafts.filter(function (x) { return x.id !== post.id; }); S.drafts = ds2;
-        try { localStorage.setItem('tg_drafts', JSON.stringify(ds2)); } catch (e) {}
-        say('p-msg', 'اتنشر. الموقع هيتحدّث في خلال دقايق.');
-        resetEditor(); renderHome(); renderPosts(); renderDrafts();
-      })
+    var photos = imgs.filter(function (u) { return u.indexOf('data:image/jpeg;base64,') === 0; });
+    if (photos.some(function (u) { return u.length > 280000; })) { say('p-msg', 'الصورة كبيرة. اختار صورة أصغر.', true); return; }
+    var payload = { title: post.title, text: post.text, cat: post.cat, video_url: post.video_url, photos: photos };
+    $('b-publish').disabled = true;
+    say('p-msg', 'جاري الحفظ…');
+    fdb.collection('tarek_posts').doc(post.id).set(payload)
+      .then(function () { resetEditor(); loadAllEditor(); say('p-msg', 'اتحفظ للتحديث القادم.'); })
       .catch(function (e) { say('p-msg', 'فشل: ' + errText(e), true); })
-      .then(function () { $('b-publish').disabled = false; $('b-draft').disabled = false; });
+      .finally(function () { $('b-publish').disabled = false; });
   }
 
   function publish(draft) {
@@ -498,8 +503,7 @@
     if (!confirm('متأكد تحذف المنشور ده؟')) return;
     setStatus('جاري الحذف…');
     var p = S.posts.filter(function (x) { return x.id === id; })[0] || {};
-    fdb.collection('tarek_deleted').doc(id).set({ at: new Date().toISOString(), by: ME })
-      .then(function () { return fdb.collection('tarek_posts').doc(id).delete().catch(function () {}); })
+    fdb.collection('tarek_deleted').doc(id).set({ removed: true })
       .then(function () {
         S.posts = S.posts.filter(function (x) { return x.id !== id; });
         setStatus('اتحذف'); renderHome(); renderPosts();
@@ -534,8 +538,7 @@
     if (ROLE !== 'owner') {
       say('pl-msg', 'جاري الحذف…');
       Promise.all(ids.map(function (id) {
-        return fdb.collection('tarek_deleted').doc(id).set({ at: new Date().toISOString(), by: ME })
-          .then(function () { return fdb.collection('tarek_posts').doc(id).delete().catch(function () {}); });
+        return fdb.collection('tarek_deleted').doc(id).set({ removed: true });;
       })).then(function () {
         S.posts = S.posts.filter(function (p) { return ids.indexOf(p.id) < 0; });
         say('pl-msg', 'اتحذفوا.'); renderHome(); renderPosts();

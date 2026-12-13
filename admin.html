@@ -88,8 +88,8 @@ body{background:var(--paper)}
   </div>
   <div id="denied" class="login" hidden>
     <h1>مش مصرح</h1>
-    <p>الإيميل ده مش مضاف كمشرف على الموقع. اطلب من صاحب الموقع يضيفك.</p>
-    <div class="btnrow"><button class="btn ghost" type="button" id="b-out-denied">خروج</button></div>
+    <p id="denied-text">الإيميل ده مش مضاف كمشرف على الموقع. اطلب من صاحب الموقع يضيفك.</p>
+    <div class="btnrow"><button class="btn ghost" type="button" id="b-out-denied">خروج</button><button class="btn" type="button" id="b-verify-email" hidden>ابعث رسالة تأكيد الإيميل</button></div><p class="msg" id="verify-msg" role="status"></p>
   </div>
 
   <div id="app" hidden>
@@ -230,6 +230,6 @@ body{background:var(--paper)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="admin.js"></script>
+<script src="admin.js?v=verified-editor-1"></script>
 </body>
 </html>

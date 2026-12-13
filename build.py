@@ -621,6 +621,11 @@ def main():
 
     w("index.html", build_index(posts, st))
     w("news.html", build_news(posts, st))
+    for pid in st.get("deleted_ids", []):
+        if isinstance(pid, str) and re.fullmatch(r"(?:[0-9a-f]{12}|site-[0-9a-z]{1,30})", pid):
+            path = os.path.join(ROOT, "post", pid + ".html")
+            if os.path.isfile(path):
+                os.remove(path)
     for p in posts:
         w("post/%s.html" % p["id"], build_post(p, posts, st))
     for c, s in CATS:
