@@ -7,9 +7,11 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
-  group: firestore-merge
+  group: pages
   cancel-in-progress: false
 
 jobs:
@@ -28,7 +30,7 @@ jobs:
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" = "3" ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Rebuild and publish
+      - name: Rebuild and commit
         if: steps.merge.outputs.changed == 'true'
         run: |
           python build.py
@@ -38,3 +40,16 @@ jobs:
           git commit -m "admin panel: apply edits from Firestore"
           git pull --rebase origin main
           git push origin HEAD:main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+  deploy:
+    needs: merge
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
