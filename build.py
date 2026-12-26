@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://bartabatnews.github.io/tarek-elgendy/"
 NAME = "طارق الجندي"
 PAGE_URL = "https://www.facebook.com/tarek.elgendy.940"
-DESC = "كل ما ينشره طارق الجندي على فيسبوك: أخبار برطباط ومغاغة والمنيا، تعليم، رياضة، مناسبات، ثقافة وفيديو."
+DESC = "المنصة الرسمية: فكر • معرفة • تنمية • خدمة المجتمع. كل ما ينشره طارق الجندي على فيسبوك: أخبار برطباط ومغاغة والمنيا، تعليم، رياضة، مناسبات، ثقافة وفيديو."
 
 try:
     _cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
