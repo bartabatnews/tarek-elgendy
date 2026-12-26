@@ -332,9 +332,10 @@ def build_post(p, posts, st):
     </div>"""
     rel = [x for x in posts if x["id"] != p["id"] and x["cat"] == p["cat"]][:3] or [x for x in posts if x["id"] != p["id"]][:3]
     rel_html = "".join('<li><a href="%s.html">%s</a> <span>· %s</span></li>' % (r["id"], esc(r["title"]), ar_date(r["date"], with_day=False)) for r in rel)
-    desc = DESC_FIX.get(p["id"]) or shorten(p.get("text") or p.get("title"), 155)
+    ptitle = p["title"] or ar_date(p["date"])
+    desc = DESC_FIX.get(p["id"]) or shorten(p.get("text") or p.get("title") or ptitle, 155)
     _logo = {"@type": "ImageObject", "url": SITE + "img/icon-192.png", "width": 192, "height": 192}
-    jsonld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": p["title"],
+    jsonld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": ptitle,
               "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url},
               "datePublished": p["date"], "dateModified": p["date"], "inLanguage": "ar",
               "description": desc, "articleSection": p["cat"], "isAccessibleForFree": True,
@@ -345,7 +346,7 @@ def build_post(p, posts, st):
     breadcrumb = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": NAME, "item": SITE},
         {"@type": "ListItem", "position": 2, "name": p["cat"], "item": "%ssection/%s.html" % (SITE, SLUG.get(p["cat"], "news"))},
-        {"@type": "ListItem", "position": 3, "name": p["title"]}]}
+        {"@type": "ListItem", "position": 3, "name": ptitle}]}
     og_extra = ('<meta property="article:published_time" content="%s">\n<meta property="article:section" content="%s">\n'
                 '<meta property="article:author" content="%s">\n<meta name="robots" content="max-image-preview:large">') % (p["date"], esc(p["cat"]), esc(NAME))
     _paras = paragraphs(p['text'])
@@ -367,7 +368,7 @@ def build_post(p, posts, st):
     <ul>{rel_html}</ul>
   </div>
 """
-    _pt = shorten(p["title"], 60)
+    _pt = shorten(ptitle, 60)
     _same = sorted([x for x in posts if shorten(x["title"], 60) == _pt], key=lambda x: (x["date"], x["id"]))
     if len(_same) > 1:
         _i = _same.index(p)
