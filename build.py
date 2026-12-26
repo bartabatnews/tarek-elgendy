@@ -6,7 +6,6 @@ import json, os, re, html, datetime, unicodedata
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://bartabatnews.github.io/tarek-elgendy/"
 NAME = "طارق الجندي"
-TAGLINE = "جريدة القرية"
 PAGE_URL = "https://www.facebook.com/tarek.elgendy.940"
 DESC = "كل ما ينشره طارق الجندي على فيسبوك: أخبار برطباط ومغاغة والمنيا، تعليم، رياضة، مناسبات، ثقافة وفيديو."
 
@@ -142,7 +141,6 @@ def header(prefix, active=""):
     <div class="box">تصدر من <span>برطباط</span> مركز مغاغة · المنيا</div>
     <div class="title">
       <a href="{prefix}index.html"><h1>{NAME}</h1></a>
-      <p>{TAGLINE} · <em>كل ما ينشره على فيسبوك يصل هنا بعد نصف ساعة</em></p>
     </div>
     <div class="box">العدد مجاني <span>أونلاين</span> تحديث كل ٣٠ دقيقة</div>
   </div>
@@ -285,7 +283,7 @@ def build_index(posts, st):
               {"@context": "https://schema.org", "@type": "ItemList", "name": "أحدث المنشورات",
                "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": "%spost/%s.html" % (SITE, p["id"])}
                                    for i, p in enumerate(posts[:10])]}]
-    html_out = head("%s | %s" % (NAME, TAGLINE), DESC, prefix, SITE, og_image=lead["images"][0] if lead["images"] else "img/logo.jpg", jsonld=jsonld, extra='<meta name="robots" content="max-image-preview:large">')
+    html_out = head(NAME, DESC, prefix, SITE, og_image=lead["images"][0] if lead["images"] else "img/logo.jpg", jsonld=jsonld, extra='<meta name="robots" content="max-image-preview:large">')
     html_out += header(prefix, "home") + body + footer(prefix, posts[0]["date"])
     return html_out
 
@@ -534,7 +532,7 @@ def build_search_index(posts):
 
 def build_manifest():
     return json.dumps({
-        "name": NAME + " — " + TAGLINE, "short_name": "طارق الجندي",
+        "name": NAME, "short_name": "طارق الجندي",
         "description": DESC, "lang": "ar", "dir": "rtl", "start_url": "./index.html", "scope": "./",
         "display": "standalone", "background_color": "#f3ecdc", "theme_color": "#8c1c13",
         "icons": [{"src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
