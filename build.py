@@ -141,6 +141,7 @@ def header(prefix, active=""):
     <div class="box">تصدر من <span>برطباط</span> مركز مغاغة · المنيا</div>
     <div class="title">
       <a href="{prefix}index.html"><h1>{NAME}</h1></a>
+      <p>المنصة الرسمية: فكر • معرفة • تنمية • خدمة المجتمع</p>
     </div>
     <div class="box">العدد مجاني <span>أونلاين</span> تحديث كل ٣٠ دقيقة</div>
   </div>
