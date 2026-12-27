@@ -46,12 +46,14 @@
   }
   function score(line, ks) { var n = nrm(line), s = 0; ks.forEach(function (w) { if (n.indexOf(w) > -1) s++; }); return s; }
   function pick(q) {
-    var ks = keys(q), lines = kb.split("\n"), scored = [], out = [], total = 0, sec = "", lastSec = "";
+    var ks = keys(q), lines = kb.split("\n"), scored = [], out = [], total = 0, sec = "", lastSec = "", fresh = 0;
     lines.forEach(function (ln, i) {
       if (/^== /.test(ln)) { sec = ln; return; }
       if (!ln.trim()) return;
       var always = /عن الموقع|قواعد/.test(sec);
-      scored.push({ i: i, ln: ln, sec: sec, sc: always ? 99 : (i < 6 ? 60 - i : score(ln, ks)) });
+      var isNew = !always && /منشورات/.test(sec) && /^- /.test(ln) && fresh < 4;
+      if (isNew) fresh++;
+      scored.push({ i: i, ln: ln, sec: sec, sc: always ? 99 : (isNew ? 98 - fresh : (i < 6 ? 60 - i : score(ln, ks))) });
     });
     scored.sort(function (a, b) { return b.sc - a.sc || a.i - b.i; });
     scored.forEach(function (o) { if (o.sc > 0 && out.length < 16 && total + o.ln.length < 4200) { out.push(o); total += o.ln.length; } });
@@ -89,7 +91,7 @@
     var wait = add("bot", "بفكر...");
     loadKb().then(function () {
     var sys = "أنت مساعد موقع «طارق الجندي»، موقع إخباري بيجمع كل اللي ينشره طارق الجندي على فيسبوك عن قرية برطباط ومركز مغاغة ومحافظة المنيا. رد بالعربية المصرية البسيطة، مختصر وواضح.\n" +
-      "المنشورات اللي تحت هي مصدرك الوحيد عن القرية والأخبار. لو فيها منشور فيه كلمة من كلمات السؤال، لازم تجاوب منه وتذكر التاريخ. ممنوع تقول «مفيش منشورات» وفيه منشور مطابق. ممنوع تألّف أسماء أو أرقام أو مواعيد. لو فعلًا مفيش أي منشور قريب من السؤال، قول إنها مش على الموقع واقترح صفحة تواصل.\n" +
+      "المنشورات اللي تحت هي مصدرك الوحيد عن القرية والأخبار. لو فيها منشور فيه كلمة من كلمات السؤال، لازم تجاوب منه وتذكر التاريخ. ممنوع تقول «مفيش منشورات» وفيه منشور مطابق. ممنوع تألّف أسماء أو أرقام أو مواعيد أو أي تفاصيل مش مكتوبة في نص المنشور نفسه. لو فعلًا مفيش أي منشور قريب من السؤال، قول إنها مش على الموقع واقترح صفحة تواصل.\n" +
       "لو السؤال عام (مش عن القرية ولا المنشورات)، جاوب من معرفتك باختصار ونبّه إنك ممكن تغلط في المعلومات الحديثة. في الأسئلة الطبية أو القانونية انصح بسؤال مختص. متدّعيش إنك إنسان.\n\nمعلومات الموقع:\nKB-SITE:tarek-elgendy\nمنشورات الموقع:\n" + (kb ? pick(q) : "(لسه بيتحمّل)");
     hist.push({ role: "user", content: q }); hist = hist.slice(-8);
     var arr = [{ role: "system", content: sys }].concat(hist);
