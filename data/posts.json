@@ -1284,5 +1284,25 @@
   "cat": "مناسبات",
   "reactions": 2,
   "comments": 4
+ },
+ {
+  "id": "a8b555eb1a6b",
+  "date": "2026-12-28T10:30:00",
+  "ai": false,
+  "comment": "",
+  "source": "برطباط نيوز",
+  "title": "انا ارشح  الأستاذ  رضا سعد مدير البنك الزراعي المصري  فرع برطباط",
+  "text": "انا ارشح  الأستاذ  رضا سعد مدير البنك الزراعي المصري  فرع برطباط \nقمة في  التعامل مع العملاء   فى كل شئ",
+  "duration": null,
+  "live": false,
+  "video": false,
+  "video_url": null,
+  "images": [
+   "img/a8b555eb1a6b-1.jpg"
+  ],
+  "origin": "facebook",
+  "cat": "مجتمع",
+  "reactions": 0,
+  "comments": 0
  }
 ]
