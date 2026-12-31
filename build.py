@@ -45,13 +45,25 @@ def esc(s):
     return html.escape(s or "", quote=True)
 
 
+def strip_bold(s):
+    return re.sub(r"\*\*(.+?)\*\*", r"\1", s or "").replace("**", "")
+
+
+def rich(line):
+    """** is markup (Facebook bold), never literal: escape, then turn pairs into <strong>."""
+    parts = re.split(r"(\*\*.+?\*\*)", line)
+    out = "".join(p if p.startswith("**") and p.endswith("**") and len(p) > 4 else esc(p) for p in parts)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
+    return out.replace("**", "")
+
+
 def paragraphs(text):
     out = []
     for line in (text or "").split("\n"):
-        line = line.strip().lstrip("#*").rstrip("*").strip()
+        line = line.strip()
         if not line:
             continue
-        out.append("<p>%s</p>" % esc(line))
+        out.append("<p>%s</p>" % rich(line))
     return "\n".join(out)
 
 
@@ -81,7 +93,7 @@ def deck_of(p, n=230):
     else:
         lines = [l for l in (p.get("text") or "").split("\n") if l.strip()]
         base = " ".join(lines[1:]) if len(lines) > 1 else (lines[0] if lines else "")
-    return shorten(base, n)
+    return strip_bold(shorten(base, n))
 
 
 # ---------------------------------------------------------------- layout
@@ -333,12 +345,12 @@ def build_post(p, posts, st):
     rel = [x for x in posts if x["id"] != p["id"] and x["cat"] == p["cat"]][:3] or [x for x in posts if x["id"] != p["id"]][:3]
     rel_html = "".join('<li><a href="%s.html">%s</a> <span>· %s</span></li>' % (r["id"], esc(r["title"]), ar_date(r["date"], with_day=False)) for r in rel)
     ptitle = p["title"] or ar_date(p["date"])
-    desc = DESC_FIX.get(p["id"]) or shorten(p.get("text") or p.get("title") or ptitle, 155)
+    desc = DESC_FIX.get(p["id"]) or strip_bold(shorten(p.get("text") or p.get("title") or ptitle, 155))
     _logo = {"@type": "ImageObject", "url": SITE + "img/icon-192.png", "width": 192, "height": 192}
     jsonld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": ptitle,
               "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url},
               "datePublished": p["date"], "dateModified": p["date"], "inLanguage": "ar",
-              "description": desc, "articleSection": p["cat"], "isAccessibleForFree": True,
+              "description": strip_bold(desc), "articleSection": p["cat"], "isAccessibleForFree": True,
               "image": [SITE + i for i in p["images"][:3]] or [SITE + "img/logo.jpg"],
               "author": {"@type": "Person", "name": NAME, "url": PAGE_URL},
               "publisher": {"@type": "NewsMediaOrganization", "name": NAME, "url": SITE, "logo": _logo},
@@ -515,7 +527,7 @@ def build_feed(posts):
         d = datetime.datetime.fromisoformat(p["date"])
         items.append("""<item><title>%s</title><link>%s</link><guid>%s</guid><pubDate>%s</pubDate><category>%s</category><description>%s</description></item>""" % (
             esc(p["title"]), link, link, d.strftime("%a, %d %b %Y %H:%M:%S +0200"), esc(p["cat"]),
-            esc(shorten(p.get("text") or p["title"], 300))))
+            esc(strip_bold(shorten(p.get("text") or p["title"], 300)))))
     return """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>%s</title><link>%s</link><description>%s</description><language>ar</language>
 %s
