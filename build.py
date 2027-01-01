@@ -197,6 +197,15 @@ def today_edition():
     return d.timetuple().tm_yday
 
 
+def dateline(p, with_time=False):
+    """سطر التاريخ. أي منشور مشاركة أو ذكرى: النص جوّه البوست يفضل زي ما الصفحة كتبته بالحرف،
+    ومعلومة إنه إعادة نشر بتتحط هنا في سطر التاريخ مش في نص المنشور (قاعدة ثابتة)."""
+    d = ar_date(p["date"], with_time=with_time)
+    if p.get("reshare"):
+        d = "%s · %s" % (d, p["reshare"])
+    return d
+
+
 def card(p, prefix, big=False):
     img = p["images"][0] if p["images"] else ""
     url = "%spost/%s.html" % (prefix, p["id"])
@@ -207,7 +216,7 @@ def card(p, prefix, big=False):
       <div class="kicker">{p['cat']} {badge}</div>
       <h3><a href="{url}">{esc(p['title'])}</a></h3>
       <p>{esc(deck_of(p, 150))}</p>
-      <div class="m">{ar_date(p['date'])}</div>
+      <div class="m">{dateline(p)}</div>
     </div>"""
 
 
@@ -225,7 +234,7 @@ def item(p, prefix, more=False):
         <div class="kicker">{p['cat']}{badge}{src}</div>
         <h3><a href="{url}">{esc(p['title'])}</a></h3>
         <p>{esc(deck_of(p, 190))}</p>
-        <div class="m"><span>{ar_date(p['date'])}</span>{('<span>%s تفاعلًا</span>' % ar(p['reactions'])) if p.get('reactions') else ''}</div>
+        <div class="m"><span>{dateline(p)}</span>{('<span>%s تفاعلًا</span>' % ar(p['reactions'])) if p.get('reactions') else ''}</div>
       </div>
     </article>"""
 
@@ -368,7 +377,7 @@ def build_post(p, posts, st):
     body = f"""  <article class="post-full">
     <div class="kicker">{p['cat']}{' · فيديو' if p.get('video') else ''}</div>
     <h1>{esc(p['title'])}</h1>
-    <div class="meta"><span>{ar_date(p['date'], with_time=True)}</span>{src}<span>{ai}</span>{('<span>%s تفاعلًا · %s تعليقًا على فيسبوك</span>' % (ar(p['reactions']), ar(p['comments']))) if p.get('reactions') else ''}</div>
+    <div class="meta"><span>{dateline(p, with_time=True)}</span>{src}<span>{ai}</span>{('<span>%s تفاعلًا · %s تعليقًا على فيسبوك</span>' % (ar(p['reactions']), ar(p['comments']))) if p.get('reactions') else ''}</div>
     {comment}
     <div class="body">{_paras}</div>
     {vid}
